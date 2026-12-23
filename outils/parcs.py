@@ -2,7 +2,7 @@
 
 Une limite n'est acceptée que si sa superficie s'écarte de moins de 3 % de la superficie officielle.
 """
-import json, math, sys
+import json, math, sys, time
 from urllib.parse import quote
 from commun import GX, GY, charger, ecrire, lire, option, px
 from relief_fin import tuile
@@ -74,7 +74,14 @@ def principal():
         if p['n'] not in NOMS:
             continue
         q = f'[out:json][timeout:90];relation["boundary"~"^(national_park|protected_area)$"]["name"~"{NOMS[p["n"]]}"](43.4,5,48.1,16);out geom;'
-        b = lire('https://overpass-api.de/api/interpreter', donnees=('data=' + quote(q)).encode(), maxi=40_000_000, attente=120)
+        b = None
+        for pause in (3, 30, 60, 90):  # service partagé : on attend entre deux demandes
+            time.sleep(pause)
+            try:
+                b = lire('https://overpass-api.de/api/interpreter', donnees=('data=' + quote(q)).encode(), maxi=40_000_000, attente=120, essais=1)
+                break
+            except RuntimeError as e:
+                print(p['n'], ':', e, flush=True)
         best = None
         for e in json.loads(b or b'{}').get('elements', []):
             R = anneaux(e.get('members', []))
