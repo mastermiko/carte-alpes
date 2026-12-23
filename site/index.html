@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Alpes, relief et neige</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; frame-src https://webcams.windy.com; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Carte 3D interactive des Alpes : relief réel, 182 grands domaines skiables avec pistes, remontées, neige par versant, ouverture, risque d'avalanche, parcs nationaux et webcams. On survole un domaine, on descend une piste, on compare et on partage une vue. La neige est calculée chaque jour depuis les stations de mesure et les bulletins. Atlas de ski, plan des pistes 3D, carte de neige.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="scene">
+  <div id="vue">
+  <canvas id="gl" aria-label="Carte 3D des Alpes. Flèches : se déplacer, A et E : tourner, R et F : incliner, + et − : zoomer."></canvas>
+  <div id="noms"></div>
+  </div>
+
+  <aside id="gauche" class="pan" aria-label="Recherche et liste">
+    <h1>Alpes, relief et neige</h1>
+    <p class="date"><span id="date">Neige du jour</span> <button id="hbtn" aria-expanded="false">Historique</button></p>
+    <div id="histo" hidden><label class="vh" for="hr">Date affichée</label><input id="hr" type="range" min="0" max="0" step="1"><p id="hj"></p></div>
+    <p class="date" id="prec"></p>
+    <div class="cherche"><label class="vh" for="q">Rechercher</label><input id="q" type="search" placeholder="Domaine, station, sommet, ville, parc" autocomplete="off"><button id="plier" aria-label="Replier ou déplier la liste"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 13l6-6 6 6"/></svg></button></div>
+    <div class="tri"><label class="vh" for="tri">Trier par</label><select id="tri"><option value="km">Kilomètres de pistes</option><option value="h">Neige en haut</option><option value="b">Neige en bas</option><option value="ou">Pistes ouvertes</option><option value="ri">Risque d'avalanche</option><option value="dz">Dénivelé</option><option value="alt">Altitude maximale</option><option value="ar">Étendue</option></select><span id="pays" style="display:contents"></span></div>
+    <div id="liste"></div>
+  </aside>
+
+  <aside id="fiche" class="pan" hidden aria-live="polite"></aside>
+
+  <div id="info" class="pan"></div>
+  <div id="leg" class="pan" hidden></div>
+  <div id="bas" class="pan">
+    <div class="seg" role="group" aria-label="Rendu"><button data-mode="0" aria-pressed="true">Naturel</button><button data-mode="1" aria-pressed="false">Hauteur de neige</button><button data-mode="2" aria-pressed="false">Pentes</button><button data-mode="3" aria-pressed="false">Été</button></div>
+    <label class="gl">Soleil <input id="heure" type="range" min="7.9" max="16.9" step="0.05" value="10.6"><output id="hv">10 h 36</output></label>
+    <label class="gl">Relief <input id="exag" type="range" min="1" max="3" step="0.1" value="1.5" style="width:90px"><output id="ev">× 1,5</output></label>
+  </div>
+
+  <div id="outils">
+    <button class="pan" id="calq" aria-label="Calques" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/></svg></button>
+    <button class="pan" id="nord" aria-label="Remettre le nord en haut"><svg viewBox="0 0 24 24" id="aig"><path d="M12 3l4 9H8z" style="fill:#c62b22;stroke:#c62b22"/><path d="M12 21l-4-9h8z"/></svg></button>
+    <button class="pan" id="incl" aria-label="Basculer vue inclinée ou verticale"><svg viewBox="0 0 24 24"><path d="M3 17l5-10h8l5 10zM12 7v10M5.5 12h13"/></svg></button>
+    <button class="pan" id="plus" aria-label="Zoomer"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button class="pan" id="moins" aria-label="Dézoomer"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    <button class="pan" id="tout" aria-label="Voir toutes les Alpes"><svg viewBox="0 0 24 24"><path d="M2 19l6-10 4 6 3-4 7 8z"/></svg></button>
+    <button class="pan" id="pleinecran" aria-label="Plein écran"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </div>
+  <div id="calques" class="pan" hidden></div>
+  <div id="bulle" class="pan" hidden></div>
+  <div id="plateau" class="pan" hidden></div>
+  <section id="tableau" class="pan" hidden aria-label="Comparatif de domaines"></section>
+  <div id="descente" class="pan" hidden role="group" aria-label="Descente"></div>
+</main>
+
+<div id="charge"><p>Alpes, relief et neige</p><div class="j"><i id="jauge"></i></div><p id="etat">Chargement du relief…</p></div>
+
+<script src="lib/three.min.js"></script>
+<script src="js/moteur.js"></script>
+<script src="js/jour.js"></script>
+<script src="js/interface.js"></script>
+</body>
+</html>

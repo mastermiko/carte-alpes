@@ -1,0 +1,47 @@
+name: Neige du jour
+
+on:
+  schedule:
+    - cron: '12 7 * 11,12,1-5 *' # 8 h 12 à Paris en hiver
+    - cron: '42 12 * 11,12,1-5 *' # 13 h 42 : bulletins du matin des stations
+    - cron: '12 7 * 6-10 1' # une fois par semaine hors saison
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: collecte
+  cancel-in-progress: false
+
+jobs:
+  collecter:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: Essais hors ligne
+        run: cd outils && python3 essais.py
+      - name: Collecte
+        run: python3 outils/collecte.py
+      - name: Enregistrement
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add site/data/jours site/data/jours.json
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Neige du $(date -u +%F)"
+          git pull -q --rebase
+          git push -q
+
+  publier:
+    if: ${{ !github.event.repository.private }}
+    needs: collecter
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/publier.yml

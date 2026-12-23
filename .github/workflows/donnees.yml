@@ -1,0 +1,66 @@
+name: Données de fond
+
+on:
+  workflow_dispatch:
+    inputs:
+      quoi:
+        description: Donnée à produire
+        type: choice
+        required: true
+        options: [relief, ete, parcs, historique, webcams]
+
+permissions: {}
+
+concurrency:
+  group: collecte
+  cancel-in-progress: false
+
+jobs:
+  produire:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: Bibliothèques vérifiées par empreinte
+        run: |
+          python3 -m venv "$RUNNER_TEMP/v"
+          "$RUNNER_TEMP/v/bin/pip" install -q --require-hashes --only-binary :all: -r outils/exigences.txt
+      - name: Relief fin des domaines pilotes
+        if: inputs.quoi == 'relief'
+        run: '"$RUNNER_TEMP/v/bin/python" outils/relief_fin.py'
+      - name: Image d'été
+        if: inputs.quoi == 'ete'
+        run: '"$RUNNER_TEMP/v/bin/python" outils/ete.py'
+      - name: Limites des parcs
+        if: inputs.quoi == 'parcs'
+        run: '"$RUNNER_TEMP/v/bin/python" outils/parcs.py'
+      - name: Jours passés depuis le 1er décembre
+        if: inputs.quoi == 'historique'
+        run: '"$RUNNER_TEMP/v/bin/python" outils/collecte.py --depuis 2026-12-01'
+      - name: Webcams
+        if: inputs.quoi == 'webcams'
+        env:
+          WINDY_KEY: ${{ secrets.WINDY_KEY }}
+        run: '"$RUNNER_TEMP/v/bin/python" outils/webcams.py'
+      - name: Enregistrement
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A site
+          git diff --cached --quiet && exit 0
+          git commit -q -m 'Données de fond'
+          git pull -q --rebase
+          git push -q
+
+  publier:
+    if: ${{ !github.event.repository.private }}
+    needs: produire
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/publier.yml
