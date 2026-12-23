@@ -42,19 +42,19 @@ J.niveau = function (j, codes) { // risque d'avalanche : le plus élevé des ré
 J.poser = function (j) { // met à jour les domaines pour ce jour
   const age = Math.abs(jr(j.d) - jr(REF)); let nB = 0, nS = 0;
   for (const d of J.D) {
-    const L = j.dom.get(d.id) || []; d.ouv = null; d.src2 = null; d.sta = null; d.ris = d.g ? J.niveau(j, d.reg) : null;
+    const L = j.dom.get(d.id) || []; d.ouv = null; d.src2 = null; d.sta = null; d.mas = null; for (const c of d.reg || []) if (c.startsWith('FR-') && j.bra.has(+c.slice(3))) { d.mas = { c, ...j.bra.get(+c.slice(3)) }; break; } d.ris = d.g ? J.niveau(j, d.reg) : null;
     const u = new Map(); for (const r of L) if (r.po !== null || r.ro !== null) { const c = r.pt + '/' + r.rt; if (!u.has(c)) u.set(c, r); }
     if (u.size) { const o = { po: 0, pt: 0, ro: 0, rt: 0, t: '', n: 0 }; for (const r of u.values()) { o.po += r.po || 0; o.pt += r.pt || 0; o.ro += r.ro || 0; o.rt += r.rt || 0; if (r.t > o.t) o.t = r.t; o.n++; } d.ouv = o; }
     const H = L.filter(r => r.h !== null); let best = null; for (const s of j.st) { if (!valide(s) || s.z < d.alt[0] - 150 || s.z > d.alt[1] + 250) continue; const e = Math.hypot(Math.max(d.bb[0] - s.x, s.x - d.bb[2], 0), Math.max(d.bb[1] - s.y, s.y - d.bb[3], 0)) * S; if (e < 8 && (!best || e - s.z / 900 < best.q)) best = { s, h: s.h, e, q: e - s.z / 900 }; } d.sta = best;
     if (H.length) { d.h = Math.max(...H.map(r => r.h)); const B = H.map(r => r.b).filter(v => v !== null); d.b = B.length ? Math.min(...B) : null; d.src2 = { t: 'bulletin', n: 'skiradar.fr', u: 'https://skiradar.fr/stations/' + encodeURIComponent(H[0].n), d: H.reduce((a, r) => r.t > a ? r.t : a, '') }; }
     else if (d.h0 != null && age <= 3) { d.h = d.h0; d.b = d.b0; d.src2 = { t: 'bulletin', v1: d.src }; }
-    else { d.h = d.b = null; if (best) d.src2 = { t: 'station' }; }
+    else { d.h = d.b = null; if (best) d.src2 = { t: 'station' }; else if (d.mas) d.src2 = { t: 'massif' }; }
     if (d.g) { if (d.src2 && d.src2.t === 'bulletin') nB++; else if (d.src2) nS++; }
   }
   j.nB = nB; j.nS = nS;
 };
 J.montrer = async function (j) { // calcule (une fois) et affiche un jour
-  J.voulu = j; if (!j.dom) J.rattacher(j); J.poser(j); if (!j.mod) { const { obs, bra } = J.releves(j); j.nObs = obs.length; j.mod = await M.neigeCalcul(obs, bra); } if (J.voulu !== j) return; J.poser(j); J.actuel = j; M.jourAn = Math.round((Date.parse(j.d) - Date.parse(j.d.slice(0, 4) + '-01-01')) / 864e5) + 1; M.neigePoser(j.mod); J.surJour && J.surJour(j);
+  J.voulu = j; if (!j.dom) J.rattacher(j); J.poser(j); if (!j.mod) { const { obs, bra } = J.releves(j); j.nObs = obs.length; j.mod = await M.neigeCalcul(obs, bra); } if (J.voulu !== j) return; J.poser(j); J.actuel = j; M.jourAn = Math.round((Date.parse(j.d) - Date.parse(j.d.slice(0, 4) + '-01-01')) / 864e5) + 1; M.neigePoser(j.mod); for (const d of J.D) { d.eh = Math.round(M.neigeA(d.x, d.y, d.alt[1]) / 5) * 5; d.eb = Math.round(M.neigeA(d.x, d.y, d.alt[0]) / 5) * 5; } J.surJour && J.surJour(j);
 };
 J.ajouter = function (o) { const j = J.lire(o), a = J.jours.get(j.d); if (!DATE.test(j.d) || !j.st.length) return null; if (a && a.maj >= j.maj) return a; J.jours.set(j.d, j); return j; };
 const DATE = /^\d{4}-\d\d-\d\d$/, lire = async u => { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw new Error(u + ' : ' + r.status); return r.json(); };

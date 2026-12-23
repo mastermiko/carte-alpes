@@ -69,9 +69,9 @@ def altitude(x, y):
 
 
 def principal():
-    P, L, faits = charger('parcs.json'), {}, []
+    P, L, faits = charger('parcs.json'), (charger('parcs-lignes.json') if charger('options.json').get('parcs') else {}), []
     for i, p in enumerate(P):
-        if p['n'] not in NOMS:
+        if p['n'] not in NOMS or (p['ok'] and str(i) in L and '--tout' not in sys.argv):
             continue
         q = f'[out:json][timeout:90];relation["boundary"~"^(national_park|protected_area)$"]["name"~"{NOMS[p["n"]]}"](43.4,5,48.1,16);out geom;'
         b = None
@@ -101,7 +101,7 @@ def principal():
                 for k in range(n + (c == r[-1][0] and d == r[-1][1])):
                     x, y = a + (c - a) * k / n, b + (d - b) * k / n
                     Q += [round(x, 1), round(y, 1), round(altitude(x, y))]
-        L[i] = Q
+        L[str(i)] = Q
         faits.append(p['n'])
         print(p['n'], round(best[1]), 'km²')
     if not faits:
