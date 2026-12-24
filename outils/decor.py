@@ -240,7 +240,7 @@ def forets():
                 a, b, c, d = max(x0, tx * 1024), max(y0, ty * 1024), min(x1, tx * 1024 + 1024), min(y1, ty * 1024 + 1024)
                 o[(b - y0) * 4:(d - y0) * 4, (a - x0) * 4:(c - x0) * 4] = bloc((tx, ty), a, b, c, d)
         f = os.path.join(SORTIE, f'{i}.webp')
-        Image.fromarray(np.clip(o * 9, 0, 255).round().astype('u1')).save(f, quality=48, method=6)
+        Image.fromarray(np.clip(o * 9, 0, 255).round().astype('u1')).save(f, quality=34, method=6)
         return f'{i} {n} : {o.shape[1]} × {o.shape[0]}, {(o > 2).mean():.0%} boisé, {os.path.getsize(f) / 1e3:.0f} ko', os.path.getsize(f)
     D, t = domaines(), 0
     with rasterio.Env(**OPT), ThreadPoolExecutor(8) as ex:
@@ -275,7 +275,7 @@ def fond():
                 print(u.rsplit('/', 1)[1], round(float(a.mean()), 3), flush=True)
     o = S.reshape(H, 4, L, 4).mean((1, 3)) * 255
     f = os.path.join(RACINE, 'data', 'foret.jpg')
-    Image.fromarray(o.round().astype('u1')).save(f, quality=62, optimize=True)
+    Image.fromarray(o.round().astype('u1')).resize((4096, 2560), Image.BOX).save(f, quality=58, optimize=True)
     print(f'{os.path.getsize(f) / 1e6:.2f} Mo, {o.mean() / 255:.0%} de forêt')
 
 

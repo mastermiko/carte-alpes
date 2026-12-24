@@ -35,6 +35,7 @@ jobs:
           "$RUNNER_TEMP/v/bin/pip" install -q --require-hashes --only-binary :all: -r outils/exigences-decor.txt
           "$RUNNER_TEMP/v/bin/python" outils/decor.py fond
           "$RUNNER_TEMP/v/bin/python" outils/decor.py forets
+          sudo apt-get update -qq
           sudo apt-get install -y -qq osmium-tool > /dev/null
           curl -sSf --proto '=https' -o "$RUNNER_TEMP/alpes.osm.pbf" https://download.geofabrik.de/europe/alps-latest.osm.pbf
           "$RUNNER_TEMP/v/bin/python" outils/decor.py osm "$RUNNER_TEMP/alpes.osm.pbf"
