@@ -11,8 +11,11 @@ def ll(x, y):
 
 def nom(titre):
     """« Commune › Sud-est: Sommet » devient « Sommet » ; coupe entre deux mots."""
-    a, _, b = str(titre or '').partition('›')
+    titre = str(titre or '')
+    a, _, b = titre.partition('›' if '›' in titre else ': ')
     b = re.sub(r'^\s*(?:North|South|East|West)(?:-(?:north|south|east|west))*\s*(?::|$)', '', b, flags=re.I)
+    if re.match(r'\s*r[ée]gion\b', b, flags=re.I):
+        b = ''
     t = (texte(b, 200) or texte(a, 200) or 'Webcam').strip(' -,./')
     if len(t) > 40:
         t = t[:40].rsplit(' ', 1)[0].rstrip(' -,./(') + '…'
