@@ -7,7 +7,7 @@ on:
         description: Donnée à produire
         type: choice
         required: true
-        options: [relief, ete, parcs, historique, webcams]
+        options: [sonde, relief, ete, parcs, historique, webcams]
 
 permissions: {}
 
@@ -24,11 +24,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: essai-satellite
       - name: Bibliothèques vérifiées par empreinte
         run: |
           python3 -m venv "$RUNNER_TEMP/v"
           "$RUNNER_TEMP/v/bin/pip" install -q --require-hashes --only-binary :all: -r outils/exigences.txt
+      - name: Sonde
+        if: inputs.quoi == 'sonde'
+        run: |
+          "$RUNNER_TEMP/v/bin/pip" install -q --require-hashes --only-binary :all: -r outils/exigences-decor.txt
+          "$RUNNER_TEMP/v/bin/python" outils/sonde.py
+          exit 1
       - name: Relief fin des domaines pilotes
         if: inputs.quoi == 'relief'
         run: '"$RUNNER_TEMP/v/bin/python" outils/relief_fin.py'
