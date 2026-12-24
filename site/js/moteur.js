@@ -18,14 +18,14 @@ const M = {
 M.init = function (canvas) {
   const R = M.R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false });
   if (!R.capabilities.isWebGL2) throw new Error('WebGL2 indisponible');
-  M.dprMax = Math.min(devicePixelRatio || 1, MOBILE ? 1.75 : 2); M.dpr = M.dprMax;
+  M.dprMax = Math.min(devicePixelRatio || 1, MOBILE ? 1.75 : 2); M.dpr = M.dprMax; M.lisse = M.dprMax >= 1.5; // écran fin : lissage dans l'image finale, plus léger que le suréchantillonnage
   R.outputColorSpace = THREE.LinearSRGBColorSpace; R.setPixelRatio(M.dpr); R.autoClear = true;
   M.scene = new THREE.Scene(); M.cam = new THREE.PerspectiveCamera(38, 1, .1, 4000);
   M.maxLvl = Math.min(R.capabilities.maxTextureSize, MOBILE ? 2048 : 4096);
   uniforms(); M.ciel(); grille(); M.nuages(); M.resize(); M.post(); controls(canvas.parentElement, canvas); soleil();
 };
 M.resize = function () {
-  const w = M.R.domElement.parentElement.clientWidth, h = M.R.domElement.parentElement.clientHeight;
+  const w = M.R.domElement.parentElement.clientWidth, h = M.R.domElement.parentElement.clientHeight, b = Math.max(1, Math.sqrt((MOBILE ? 2.2e6 : 3.4e6) / (w * h || 1))); if (M.dpr > b) { M.dpr = b; M.R.setPixelRatio(b); } M.haut = Math.min(M.dprMax, b); // nombre de points raisonnable, même en plein écran
   M.w = w; M.h = h; M.R.setSize(w, h, false); M.cam.aspect = w / h; M.cam.fov = w < h ? 54 : 42; M.cam.updateProjectionMatrix();
   U.uRes.value.set(w * M.dpr, h * M.dpr); M.taillePost(); M.dirty = true;
 };
@@ -39,7 +39,7 @@ function uniforms() {
   v('uHor', new THREE.Vector3(.8, .86, .92)); v('uShad', tex1(255)); v('uAO', tex1(255)); v('uFor', tex1(0)); v('uGla', tex1(0)); v('uMask', tex1(0));
   const s0 = new THREE.Data3DTexture(new Uint8Array(4), 1, 1, 1); s0.needsUpdate = true;
   v('uSnow', s0); v('uMode', 0); v('uNeige', 1); v('uParc', 1); v('uDomA', 1); v('uSel', -1); v('uFog', 1000); v('uRes', new THREE.Vector2(1, 1)); v('uT', 0); v('uCamD', 600); v('uEte', 0); v('uSat', tex1(0)); v('uSatR', new THREE.Vector4(0, 0, 1, 1)); v('uSatOk', 0); v('uSatG', tex1(0)); v('uSatGOk', 0); v('uVue', tex1(0)); v('uVueC', tex1(0)); v('uVueOn', 0);
-  v('uFoc', new THREE.Vector2()); v('uOr', new THREE.Vector2(OX, OY)); v('uDec', new THREE.Vector2()); v('uFd', tex1(0)); v('uFdR', new THREE.Vector4(0, 0, 1, 1)); v('uFdOn', 0); v('uPf', tex1(0)); v('uPfR', new THREE.Vector4(0, 0, 1, 1)); v('uPfOn', 0); v('uPost', 0); v('uNuit', 0); v('uZen', new THREE.Vector3(.1, .26, .55)); v('uHaut', 1); v('uDip', 0); v('uNu', 1); v('uAlt', tex1(0)); v('uBr', bruit());
+  v('uFoc', new THREE.Vector2()); v('uOr', new THREE.Vector2(OX, OY)); v('uDec', new THREE.Vector2()); v('uFd', tex1(0)); v('uFdR', new THREE.Vector4(0, 0, 1, 1)); v('uFdOn', 0); v('uPf', tex1(0)); v('uPfR', new THREE.Vector4(0, 0, 1, 1)); v('uPfOn', 0); v('uPost', 0); v('uNuit', 0); v('uZen', new THREE.Vector3(.1, .26, .55)); v('uHaut', 1); v('uDip', 0); v('uNu', 1); v('uAlt', tex1(0)); v('uBr', bruit()); v('uAle', hasard());
   v('uScan', new THREE.Vector4(0, 0, 0, 0)); v('uZone', tex1(255)); v('uZoneR', new THREE.Vector4(0, 0, 1, 1)); v('uZoneOn', 0); v('uPis', tex1(0)); v('uPisR', new THREE.Vector4(0, 0, 1, 1)); v('uPisOn', 0); v('uTn', 0); v('uSous', 0); v('uGp', new THREE.Vector4()); v('uGd', new THREE.Vector4(1, 0, 1, 0)); v('uGt', 0); v('uTs', Array.from({ length: 10 }, () => new THREE.Vector4())); v('uTl', new THREE.Vector2());
 }
 const COURBE = 'float courbe(vec2 p){ vec2 d=p-uFoc; float r=min(dot(d,d),3.6e7); return r/(6371.+sqrt(40589641.-r)); }'; // rotondité de la Terre autour du point regardé
@@ -79,9 +79,9 @@ function grille() {
 }
 const FRAG = `
 uniform sampler2D uN,uShad,uAO,uFor,uGla,uMask; uniform sampler3D uSnow; uniform sampler2D uSat,uSatG,uVue,uVueC; uniform float uVueOn; uniform vec4 uSatR; uniform float uEte,uSatOk,uSatGOk,uMode,uNeige,uParc,uLv,uZoneOn,uPisOn; uniform sampler2D uZone,uPis; uniform vec4 uZoneR,uPisR,uScan;
-uniform float uTn; uniform vec2 uTl; uniform vec4 uTs[10]; in vec2 vT,vP,vL; in vec3 vW; in float vA; out vec4 o; uniform sampler2D uFd,uPf,uBr; uniform vec4 uFdR,uPfR; uniform float uFdOn,uPfOn; uniform vec2 uDec;
+uniform float uTn; uniform vec2 uTl; uniform vec4 uTs[10]; in vec2 vT,vP,vL; in vec3 vW; in float vA; out vec4 o; uniform sampler2D uFd,uPf,uBr,uAle; uniform vec4 uFdR,uPfR; uniform float uFdOn,uPfOn; uniform vec2 uDec;
 float hs(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
-float ns(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y); }
+float ns(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return textureLod(uAle,(i+f+.5)/256.,0.).r; } // valeurs au hasard lues dans une image : bien moins de calcul
 float fb(vec2 p){ return ns(p)*.5+ns(p*2.03+7.1)*.3+ns(p*4.1+3.7)*.2; }
 float foretN(float f){ return smoothstep(.3,.7,f); }
 vec3 rampe(float d){ // hauteur de neige en cm
@@ -401,7 +401,7 @@ M.lignes = function (buf, limites) { // limites : tracés de parcs recalculés, 
 };
 function lignesVis() {
   matL[0] && (matL[0].uniforms.uL.value = M.lifts); matL[20] && (matL[20].uniforms.uL.value = M.lifts); matL[1] && matL[1].uniforms.uCh.value.set(M.desc ? 0 : M.front, M.desc ? 0 : M.eau, M.desc ? 0 : M.parcs, 1);
-  const c = M.cam.position; let proche = false;
+  const c = M.cam.position; let proche = false; if (M.cur.d > 520 && !M.desc) { for (const k of M.morceaux) k.m.visible = k.m2.visible = false; return false; } // effacés à cette distance
   for (const k of M.morceaux) { const cb = M.courbe(wx(k.cx * 2048 + 1024), wz(k.cy * 2048 + 1024)); bx.min.set(wx(k.cx * 2048), -cb * 1.2 - .5, wz(k.cy * 2048)); bx.max.set(wx(k.cx * 2048 + 2048), k.mx * U.uEx.value - cb * .8 + .5, wz(k.cy * 2048 + 2048)); const d = bx.distanceToPoint(c); k.m.visible = d < 420 && fr.intersectsBox(bx); k.m2.visible = k.m.visible && d < 16; if (d < 18 && k.m.visible) proche = true; }
   return proche;
 }
@@ -538,8 +538,10 @@ M.boucle = function (t) {
   const a = (M.desc ? !M.desc.pause || (M.desc.der !== M.desc.s && (M.desc.der = M.desc.s, true)) : cinematique(dt)) || z; if (M.sonde && a) M.sonde.push(dt * 1000); if (!a && M.avant) { M.force = 1; M.dirty = true; } M.avant = a;
   const vit = !CALME && t - (M.geste || 0) < 45000, anim = vit && (M.accueil || M.vieDecor || M.proche && M.lifts || U.uNu.value > 0); if (anim || a) U.uT.value += dt; // nuages et remontées bougent, puis s'arrêtent si personne ne touche à la carte
   if (!(a || M.dirty || anim && t - tDes > 30)) return; M.dirty = false; tDes = t; M.proche = M.dessiner(dt);
-  if (a) { moy = moy * .92 + dt * 1000 * .08; if (t - tAj > 900) { tAj = t; const o = M.dpr; if (moy > 27 && M.dpr > .7) M.dpr = Math.max(.7, M.dpr * .86); else if (moy > 27 && ++lentes > 2 && M.palier < 2) { lentes = 0; if (++M.palier === 2) { U.uPost.value = 0; M.dpr = Math.min(1, M.dprMax); } } // appareil lent : moins de points, puis moins d'arbres, puis plus de halo
-    else if (moy < 17.5 && M.dpr < M.dprMax) M.dpr = Math.min(M.dprMax, M.dpr * 1.08); if (Math.abs(o - M.dpr) > .02) { M.R.setPixelRatio(M.dpr); M.R.setSize(M.w, M.h, false); U.uRes.value.set(M.w * M.dpr, M.h * M.dpr); M.taillePost(); } } }
+  if (!a || M.manque || t < 6000) { tAj = t; return; } moy = moy * .94 + dt * 1000 * .06; if (t - tAj < 1100) return; tAj = t; const o = M.dpr, fin = M.dpr > 1.05; // on ne juge que des images en mouvement, dalles chargées
+  if (moy > (fin ? 21 : 27) && M.dpr > .7) { M.dpr = Math.max(fin ? 1 : .7, M.dpr * .88); M.haut = Math.min(M.haut, M.dpr * 1.04); M.haussier = t + 45000; } else if (moy > 27 && ++lentes > 2 && M.palier < 2) { lentes = 0; if (++M.palier === 2) { U.uPost.value = 0; M.dpr = Math.min(1, M.dprMax); } } // appareil lent : moins de points, puis moins d'arbres, puis plus de halo
+  else if (moy < 17.6 && t > (M.haussier || 0) && M.dpr < M.haut) M.dpr = Math.min(M.haut, M.dpr * 1.08);
+  if (Math.abs(o - M.dpr) > .02) { M.R.setPixelRatio(M.dpr); M.R.setSize(M.w, M.h, false); U.uRes.value.set(M.w * M.dpr, M.h * M.dpr); M.taillePost(); moy = 17; M.force = 1; M.dirty = true; }
 };
 const pv = new THREE.Vector3();
 M.ecran = function (px, py, h, o) { pv.set(wx(px), h * U.uEx.value, wz(py)); pv.y -= M.courbe(pv.x, pv.z); const d = pv.distanceTo(M.cam.position); pv.project(M.cam); o.x = (pv.x + 1) * M.w / 2; o.y = (1 - pv.y) * M.h / 2; o.d = d; o.ok = pv.z < 1 && Math.abs(pv.x) < 1.05 && Math.abs(pv.y) < 1.05; return o; };

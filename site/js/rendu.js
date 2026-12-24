@@ -18,6 +18,7 @@ function bruit(N = 256) {
   }
   const t = new THREE.DataTexture(D, N, N, THREE.RGBAFormat, THREE.UnsignedByteType); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = MOBILE ? 2 : 4; t.needsUpdate = true; return t;
 }
+function hasard(N = 256) { const D = new Uint8Array(N * N); let g = 91; for (let i = 0; i < D.length; i++) D[i] = (g = g * 16807 % 2147483647) / 2147483647 * 255.99; const t = new THREE.DataTexture(D, N, N, THREE.RedFormat, THREE.UnsignedByteType); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
 // altitude grossière de toute la zone (R8, pas de 16 m), pour savoir où les nuages touchent le relief
 M.altitudes = function () {
   const A = new Uint8Array(2048 * 1280); for (let j = 0; j < 1280; j++) for (let i = 0; i < 2048; i++) A[j * 2048 + i] = clamp(g8[j * 2049 + i] / 64, 0, 255);
@@ -77,14 +78,19 @@ M.post = function () {
     void main(){ o=vec4(t(vec2(0.))*.25+(t(vec2(-1.,-1.))+t(vec2(1.,-1.))+t(vec2(-1.,1.))+t(vec2(1.,1.)))*.125+(t(vec2(-2.,0.))+t(vec2(2.,0.))+t(vec2(0.,-2.))+t(vec2(0.,2.)))*.0625,1.); }`, { uA: { value: null }, uPx: { value: new THREE.Vector2() }, uPre: { value: 0 } });
   matM = mk(`precision highp float; uniform sampler2D uA,uB; uniform vec2 uPx; in vec2 vU; out vec4 o; vec3 t(vec2 d){ return texture(uA,vU+d*uPx).rgb; }
     void main(){ o=vec4(texture(uB,vU).rgb+(t(vec2(0.))*4.+(t(vec2(-1.,0.))+t(vec2(1.,0.))+t(vec2(0.,-1.))+t(vec2(0.,1.)))*2.+t(vec2(-1.,-1.))+t(vec2(1.,-1.))+t(vec2(-1.,1.))+t(vec2(1.,1.)))/16.,1.); }`, { uA: { value: null }, uB: { value: null }, uPx: { value: new THREE.Vector2() } });
-  matF = mk(COMMUN + `uniform sampler2D uA,uB; uniform float uHalo,uVig; in vec2 vU; out vec4 o; float hs(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
-    void main(){ vec4 im=texture(uA,vU); vec3 am=uSkyC*.86, c=im.rgb*mix(am/(am+uSunC*(.12+.88*max(uSun.y,0.))),vec3(1.),clamp(im.a,0.,1.))+texture(uB,vU).rgb*uHalo; vec2 q=vU-.5; c*=1.-uVig*smoothstep(.22,1.,dot(q,q)*2.2); o=vec4(finir(c)+(hs(gl_FragCoord.xy)-.5)/255.,1.); }`, { ...U, uA: { value: null }, uB: { value: null }, uHalo: { value: .26 }, uVig: { value: .42 } });
+  matF = mk(COMMUN + `uniform sampler2D uA,uB; uniform float uHalo,uVig,uLis; uniform vec2 uPx; in vec2 vU; out vec4 o; vec3 am; float hs(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+    vec3 pt(vec2 u){ vec4 t=texture(uA,u); vec3 c=min(t.rgb*mix(am,vec3(1.),clamp(t.a,0.,1.)),vec3(60.)); return c/(1.+.5*max(c.r,max(c.g,c.b))); } // lumière comprimée, ombres portées comprises
+    float cl(vec3 c){ return sqrt(dot(c,vec3(.25,.6,.15))); }
+    vec3 lisser(vec2 u){ vec3 m=pt(u); if(uLis<.5) return m; float a=cl(pt(u+vec2(-.5,-.5)*uPx)),b=cl(pt(u+vec2(.5,-.5)*uPx)),c=cl(pt(u+vec2(-.5,.5)*uPx)),d=cl(pt(u+vec2(.5,.5)*uPx)),e=cl(m), mn=min(e,min(min(a,b),min(c,d))),mx=max(e,max(max(a,b),max(c,d)));
+      if(mx-mn<max(.02,mx*.07)) return m; vec2 v=vec2(c+d-a-b,a+c-b-d); float r=1./(min(abs(v.x),abs(v.y))+max((a+b+c+d)*.03,.008)); v=clamp(v*r,-8.,8.)*uPx;
+      vec3 A=.5*(pt(u-v/6.)+pt(u+v/6.)),B=A*.5+.25*(pt(u-v*.5)+pt(u+v*.5)); float lb=cl(B); return lb<mn||lb>mx?A:B; } // crantage adouci le long des bords
+    void main(){ am=uSkyC*.86; am/=am+uSunC*(.12+.88*max(uSun.y,0.)); vec3 c=lisser(vU); c/=max(1.-.5*max(c.r,max(c.g,c.b)),.02); c+=texture(uB,vU).rgb*uHalo; vec2 q=vU-.5; c*=1.-uVig*smoothstep(.22,1.,dot(q,q)*2.2); o=vec4(finir(c)+(hs(gl_FragCoord.xy)-.5)/255.,1.); }`, { ...U, uA: { value: null }, uB: { value: null }, uHalo: { value: .26 }, uLis: { value: M.lisse ? 1 : 0 }, uPx: { value: new THREE.Vector2() }, uVig: { value: .42 } });
   U.uPost.value = 1; M.taillePost();
 };
 M.taillePost = function () {
   if (!M.riche) return; const w = Math.max(2, Math.round(M.w * M.dpr)), h = Math.max(2, Math.round(M.h * M.dpr)); if (rtI && rtI.width === w && rtI.height === h) return;
   const o = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
-  if (!rtI) rtI = new THREE.WebGLRenderTarget(w, h, { ...o, depthBuffer: true, samples: MOBILE ? 2 : 4 }); else rtI.setSize(w, h);
+  if (!rtI) rtI = new THREE.WebGLRenderTarget(w, h, { ...o, depthBuffer: true, samples: M.lisse ? 0 : MOBILE ? 2 : 4 }); else rtI.setSize(w, h);
   const n = MOBILE ? 4 : 5; for (let i = 0; i < n; i++) { const a = Math.max(2, w >> i + 1), b = Math.max(2, h >> i + 1); if (!chaine[i]) chaine[i] = { d: new THREE.WebGLRenderTarget(a, b, o), m: i < n - 1 ? new THREE.WebGLRenderTarget(a, b, o) : null }; else { chaine[i].d.setSize(a, b); chaine[i].m && chaine[i].m.setSize(a, b); } }
 };
 const camR = new THREE.PerspectiveCamera();
@@ -98,7 +104,7 @@ M.rendre = function () {
   R.setRenderTarget(rtI); R.render(M.scene, camR); const go = (m, rt) => { quaP.material = m; R.setRenderTarget(rt); R.render(sceP, camP); };
   let s = rtI; const D = matD.uniforms, H = matM.uniforms; chaine.forEach((c, i) => { D.uA.value = s.texture; D.uPx.value.set(1 / s.width, 1 / s.height); D.uPre.value = i ? 0 : 1; go(matD, c.d); s = c.d; });
   for (let i = chaine.length - 2; i >= 0; i--) { H.uA.value = s.texture; H.uB.value = chaine[i].d.texture; H.uPx.value.set(1 / s.width, 1 / s.height); go(matM, chaine[i].m); s = chaine[i].m; }
-  matF.uniforms.uA.value = rtI.texture; matF.uniforms.uB.value = s.texture; go(matF, null);
+  matF.uniforms.uA.value = rtI.texture; matF.uniforms.uB.value = s.texture; matF.uniforms.uPx.value.set(1 / rtI.width, 1 / rtI.height); go(matF, null);
 };
 
 // ───────────────────────── arbres : plantés par la carte graphique, là où le satellite a vu des arbres, avec leur hauteur
