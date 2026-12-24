@@ -7,7 +7,7 @@ const FIXES = ['./', 'style.css', 'favicon.svg', 'manifest.webmanifest', 'icones
   ...['relief', 'relief-fin', 'neige', 'domaines', 'lieux', 'jours', 'options', 'contours', 'parcs', 'sommets', 'regions', 'parcs-lignes', 'pistes_noms'].map(n => `data/${n}.json`), 'data/glaciers.png', 'data/foret.jpg', 'data/lignes.png', 'data/pistes.png', 'relief/base.png'];
 const lire = () => { try { const L = JSON.parse(localStorage.getItem(CLE)); return Array.isArray(L) ? L.filter(x => x && Number.isInteger(x.id) && typeof x.n === 'string') : []; } catch { return []; } };
 const ecrire = () => { try { localStorage.setItem(CLE, JSON.stringify(HL.liste)); } catch { /* stockage indisponible */ } };
-const HL = window.HL = { liste: lire(), cours: null, possible: 'serviceWorker' in navigator && 'caches' in window && isSecureContext, index: {}, surChange: null, jours: [] };
+const HL = window.HL = { liste: lire(), cours: null, possible: 'serviceWorker' in navigator && 'caches' in window && isSecureContext, index: {}, surChange: null, jours: [], plus: [], plusO: 0 }; // plus : fichiers communs présents seulement certains jours (neige vue par satellite)
 const nomDom = id => 'alpes-dom-' + id, change = () => { ecrire(); HL.surChange && HL.surChange(); };
 const empreinte = o => { let h = 5381; const t = JSON.stringify(o); for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h.toString(36) + t.length.toString(36); };
 HL.trouve = d => HL.liste.find(x => x.id === d.id);
@@ -25,8 +25,8 @@ HL.paquets = function (d) { // dalles de relief qui touchent le domaine, avec un
     if (ok) R.push({ u: `relief/${f}.png`, o });
   } return R;
 };
-HL.poids = d => { const p = HL.paquets(d); return p.reduce((a, x) => a + x.o, 0) + (HL.liste.length ? 0 : 10.3e6); };
-const socle = () => [...FIXES, ...new Set(HL.jours.map(j => `data/jours/${j}.json`))];
+HL.poids = d => { const p = HL.paquets(d); return p.reduce((a, x) => a + x.o, 0) + (HL.liste.length ? 0 : 10.3e6 + HL.plusO); };
+const socle = () => [...FIXES, ...HL.plus, ...new Set(HL.jours.map(j => `data/jours/${j}.json`))];
 
 async function telecharger(L, nom, mode, suivi) { // range dans une réserve d'essai, renommée seulement si tout est arrivé
   const c = await caches.open(nom), F = [...L]; let octets = 0;
@@ -40,7 +40,7 @@ HL.enregistrer = async function (d, suivi) {
   if (!HL.possible) throw new Error('Ce navigateur ne permet pas le mode hors ligne.'); if (HL.cours) throw new Error('Un enregistrement est déjà en cours.'); if (!HL.index.fin) throw new Error('Le relief finit de se charger. Réessaie dans un instant.');
   HL.cours = d.id; const eS = SOCLE + '-essai', eD = nomDom(d.id) + '-essai';
   try {
-    const P = HL.paquets(d), prevu = P.reduce((a, x) => a + x.o, 0) + 10.3e6, q = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate().catch(() => null) : null;
+    const P = HL.paquets(d), prevu = P.reduce((a, x) => a + x.o, 0) + 10.3e6 + HL.plusO, q = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate().catch(() => null) : null;
     if (q && q.quota && q.quota - q.usage < prevu * 1.3) throw new Error(`Place insuffisante : il faut ${Math.ceil(prevu * 1.3 / 1e6)} Mo libres.`);
     navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {});
     try { await navigator.serviceWorker.register('sw.js', { scope: './' }); await Promise.race([navigator.serviceWorker.ready, new Promise((_, ko) => setTimeout(ko, 15000))]); } catch { throw new Error('Ce navigateur bloque le mode hors ligne. Ouvre la carte dans Chrome, Safari ou Firefox.'); }

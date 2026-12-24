@@ -38,11 +38,13 @@ assert abs(col.mean() - np.nonzero(d)[1].mean()) > 400 and col.mean() < np.nonze
 # neige tombée ou fondue depuis l'observation
 S = {(f'{44 + i % 40 / 10:.3f}', f'{6 + i // 40 * 1.5:.3f}', str(z)): 20. for i, z in enumerate([800, 1400, 2000, 2600] * 60)}
 alt = np.full((640, 1024), 1400, 'f4')
-f, _ = s.evolution(S, {k: h + 25 for k, h in S.items()}, alt)
+f, _ = s.evolution(S, S, {k: h + 40 for k, h in S.items()}, alt)
 assert f.min() > .99
-f, m = s.evolution(S, {k: 0. if int(k[2]) < 1800 else h for k, h in S.items()}, alt)
+f, _ = s.evolution(S, {k: 0. for k in S}, {k: h + 20 for k, h in S.items()}, alt)  # fondue puis retombée
+assert f.min() > .99
+f, m = s.evolution(S, {k: 0. if int(k[2]) < 1800 else h for k, h in S.items()}, {k: 0. if int(k[2]) < 1800 else h for k, h in S.items()}, alt)
 assert f.max() < .01 and np.median(m) > .8, np.median(m)
-assert s.evolution({}, S, alt) is None
+assert s.evolution({}, {}, S, alt) is None
 
 # fichiers produits
 b = s.boucher(np.where(np.arange(64 * 64).reshape(64, 64) % 7 == 0, 80, 0).astype('f4'), (np.arange(64 * 64).reshape(64, 64) % 7 == 0).astype('f4'))

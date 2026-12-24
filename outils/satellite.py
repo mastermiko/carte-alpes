@@ -181,25 +181,38 @@ def stations(jour):
     return R
 
 
-def evolution(avant, apres, alt):
+def suite(debut, fin):
+    """Relevés du jour de l'observation, puis hauteur la plus basse atteinte par chaque station jusqu'au jour affiché."""
+    a, b = dt.date.fromisoformat(debut), dt.date.fromisoformat(fin)
+    avant = stations(debut)
+    bas = dict(avant)
+    for i in range(1, (b - a).days + 1):
+        for k, h in stations((a + dt.timedelta(i)).isoformat()).items():
+            if k in bas:
+                bas[k] = min(bas[k], h)
+    return avant, bas
+
+
+def evolution(avant, bas, apres, alt):
     """Depuis l'observation, d'après les stations proches et de même altitude : part de neige fraîche, part de fonte (0 à 1).
+    Seuils réglés en décembre 2026 sur quatre images que l'assemblage n'avait pas vues : 8 à 35 cm de remontée.
     `alt` : altitudes en mètres de la grille 1024 × 640."""
-    C = [(k, avant[k], apres[k]) for k in avant if k in apres and not (float(k[2]) > 1800 and min(avant[k], apres[k]) == 0)]
+    C = [(k, avant[k], bas[k], apres[k]) for k in avant if k in apres and not (float(k[2]) > 1800 and min(avant[k], apres[k]) == 0)]
     if len(C) < 30:
         return None
-    P = np.array([(*px(float(k[1]), float(k[0])), float(k[2]), a, b) for k, a, b in C])
+    P = np.array([(*px(float(k[1]), float(k[0])), float(k[2]), *a) for k, *a in C])
     niv = np.arange(250, 3600, 250)
     X, Y = (g.ravel()[:, None] for g in np.meshgrid((np.arange(64) + .5) * PXW / 64, (np.arange(40) + .5) * PXH / 40))
     d = ((X - P[:, 0]) ** 2 + (Y - P[:, 1]) ** 2) * .026549 ** 2 + 150
     F, M = np.zeros((len(niv), 40, 64)), np.zeros((len(niv), 40, 64))
     for i, z in enumerate(niv):
         w = np.exp(-((P[:, 2] - z) / 350) ** 2) / d ** 1.5 + 1e-12 / d
-        F[i] = ((w * (P[:, 4] - P[:, 3])).sum(1) / w.sum(1)).reshape(40, 64)
+        F[i] = ((w * (P[:, 5] - P[:, 4])).sum(1) / w.sum(1)).reshape(40, 64)
         q = w * (P[:, 3] >= 3)
-        M[i] = ((q * (P[:, 4] <= 1)).sum(1) / (q.sum(1) + 1e-15)).reshape(40, 64)
+        M[i] = ((q * (P[:, 5] <= 1)).sum(1) / (q.sum(1) + 1e-15)).reshape(40, 64)
     k = np.clip(np.rint(alt / 250).astype(int) - 1, 0, len(niv) - 1)
     j, i = np.arange(640)[:, None] // 16, np.arange(1024)[None] // 16
-    return lisse(4, 12, F[k, j, i]), lisse(.35, .8, M[k, j, i])
+    return lisse(8, 35, F[k, j, i]), lisse(.35, .8, M[k, j, i])
 
 
 def lisse(a, b, v):
@@ -228,7 +241,7 @@ def confiance(V, Q, J, ref):
         if not (Q == n).any():
             continue
         age = (dt.date.fromisoformat(ref) - dt.date.fromisoformat(j)).days
-        p, e = 1 - .5 * float(lisse(4, JOURS, age)), evolution(stations(j), apres, alt) if age > 0 else None
+        p, e = 1 - .2 * float(lisse(4, JOURS, age)), evolution(*suite(j, ref), apres, alt) if age > 0 else None
         if e is None:
             w = np.full((H, L), p, 'f4')
         else:

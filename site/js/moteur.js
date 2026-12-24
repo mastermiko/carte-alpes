@@ -38,7 +38,7 @@ function uniforms() {
   v('uEx', M.relief / 1000); v('uSun', new THREE.Vector3(0, 1, 0)); v('uSunC', new THREE.Vector3(1, 1, 1)); v('uSkyC', new THREE.Vector3(.5, .6, .8));
   v('uHor', new THREE.Vector3(.8, .86, .92)); v('uShad', tex1(255)); v('uAO', tex1(255)); v('uFor', tex1(0)); v('uGla', tex1(0)); v('uMask', tex1(0));
   const s0 = new THREE.Data3DTexture(new Uint8Array(4), 1, 1, 1); s0.needsUpdate = true;
-  v('uSnow', s0); v('uMode', 0); v('uNeige', 1); v('uParc', 1); v('uDomA', 1); v('uSel', -1); v('uFog', 1000); v('uRes', new THREE.Vector2(1, 1)); v('uT', 0); v('uCamD', 600); v('uEte', 0); v('uSat', tex1(0)); v('uSatR', new THREE.Vector4(0, 0, 1, 1)); v('uSatOk', 0); v('uSatG', tex1(0)); v('uSatGOk', 0);
+  v('uSnow', s0); v('uMode', 0); v('uNeige', 1); v('uParc', 1); v('uDomA', 1); v('uSel', -1); v('uFog', 1000); v('uRes', new THREE.Vector2(1, 1)); v('uT', 0); v('uCamD', 600); v('uEte', 0); v('uSat', tex1(0)); v('uSatR', new THREE.Vector4(0, 0, 1, 1)); v('uSatOk', 0); v('uSatG', tex1(0)); v('uSatGOk', 0); v('uVue', tex1(0)); v('uVueC', tex1(0)); v('uVueOn', 0);
 }
 const COMMUN = `
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D;
@@ -84,7 +84,7 @@ function grille() {
   });
 }
 const FRAG = `
-uniform sampler2D uN,uShad,uAO,uFor,uGla,uMask; uniform sampler3D uSnow; uniform sampler2D uSat,uSatG; uniform vec4 uSatR; uniform float uEte,uSatOk,uSatGOk,uMode,uNeige,uParc,uDomA,uLv;
+uniform sampler2D uN,uShad,uAO,uFor,uGla,uMask; uniform sampler3D uSnow; uniform sampler2D uSat,uSatG,uVue,uVueC; uniform float uVueOn; uniform vec4 uSatR; uniform float uEte,uSatOk,uSatGOk,uMode,uNeige,uParc,uDomA,uLv;
 in vec2 vT,vP; in vec3 vW; in float vA; out vec4 o;
 float hs(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
 float ns(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y); }
@@ -115,6 +115,11 @@ void main(){
   float Dm=D; D*=uNeige; D=max(D,glace*smoothstep(1.2,.6,tanP)*smoothstep(2350.,2900.,vA)*(1.-uNeige)*90.);
   float seuil=mix(2.,7.,n2*.5+n3*.5*fin+.25*(1.-fin));
   float c=smoothstep(seuil,seuil+20.,D);
+  // ── étendue vue par satellite : elle dit où il y a de la neige, le modèle garde la hauteur ; les parois restent en rocher
+  float vu=uVueOn>.01&&uNeige>.5?uVueOn*texture(uVueC,g).r:0.;
+  if(vu>.01){ float so=clamp((texture(uVue,g).r-.06)*1.15,0.,1.), pa=.80+.42*smoothstep(.70,.98,so), loin=smoothstep(60.,300.,dist), t=clamp(.5+(n2-.5)*1.1+(n3-.5)*.7*fin+(dur-herbe-.8)*.35,.14,.86);
+    so=mix(smoothstep(t-.13,t+.13,so),so,loin); float co=so*(1.-.95*smoothstep(pa,pa+.34,dur-herbe)*(1.-.85*couv));
+    c=mix(c,co,vu); D=mix(D,max(D,12.)*so,vu); Dm=mix(Dm,max(Dm,8.)*so,vu); }
   // ── sols
   vec3 pre=mix(vec3(.140,.150,.085),vec3(.195,.172,.110),smoothstep(.3,.7,n1)); pre=mix(pre,vec3(.105,.130,.066),(1.-smoothstep(300.,900.,vA))*.7*n2+.1);
   pre=mix(pre,vec3(.30,.245,.13),smoothstep(1500.,2200.,vA)); pre=mix(pre,vec3(.20,.18,.155),smoothstep(2350.,2800.,vA+(n2-.5)*400.));
@@ -408,6 +413,15 @@ M.image = async function (url, u, max) {
 M.satellite = async function (url, R) { // R : emprise ; absente = toute la carte
   const ok = R ? U.uSatOk : U.uSatGOk; if (ok.value || ok.enCours) return; ok.enCours = 1; const im = await createImageBitmap(await (await fetch(url)).blob(), MOBILE ? { resizeWidth: 2048, resizeQuality: 'medium' } : R ? {} : { resizeWidth: Math.min(8192, M.R.capabilities.maxTextureSize), resizeQuality: 'high' }), t = new THREE.Texture(im); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = MOBILE ? 2 : 8; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true;
   if (R) { U.uSat.value = t; U.uSatR.value.set(R[0], R[1], R[2], R[3]); } else U.uSatG.value = t; ok.value = 1; M.dirty = true;
+};
+M.neigeVue = async function (url, urlC) { // étendue de la neige vue par satellite, et confiance (canal R) avec le rang du jour (canal G)
+  const [a, b] = await Promise.all([url, urlC].map(async u => { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw new Error(u + ' : ' + r.status); return createImageBitmap(await r.blob()); }));
+  const w = 2048, h = 1280, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }), lire = im => { x.drawImage(im, 0, 0, w, h); return x.getImageData(0, 0, w, h).data; };
+  const A = lire(a), F = new Uint8Array(w * h), C = new Uint8Array(w * h), Q = new Uint8Array(w * h); for (let i = 0; i < F.length; i++) F[i] = A[i * 4]; const B = lire(b); for (let i = 0; i < F.length; i++) { C[i] = B[i * 4]; Q[i] = B[i * 4 + 1]; } M.vueD = { w, h, F, C, Q };
+  for (const [im, u] of [[a, 'uVue'], [b, 'uVueC']]) { const t = new THREE.Texture(im); t.format = THREE.RedFormat; t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = MOBILE ? 2 : 4; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; t.onUpdate = () => { im.close(); t.onUpdate = null; }; U[u].value = t; } M.dirty = true;
+};
+M.vueA = function (px, py) { // ce que le satellite a vu à cet endroit : part de neige (0 à 1), confiance (0 à 1), rang du jour (0 = le plus récent)
+  const V = M.vueD; if (!V || px < 0 || py < 0 || px >= PXW || py >= PXH) return null; const i = (py / PXH * V.h | 0) * V.w + (px / PXW * V.w | 0); return V.Q[i] ? { f: V.F[i] / 255, c: V.C[i] / 255, j: V.Q[i] - 1 } : null;
 };
 M.masque = function (parcs, dom) {
   const w = M.maxLvl, h = w * PXH / PXW, k = w / PXW, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.globalCompositeOperation = 'lighter';
