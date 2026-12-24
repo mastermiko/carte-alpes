@@ -65,6 +65,20 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as profil:
         print('  étendue vue par satellite :', p.evaluate("[document.querySelector('#prec').textContent.split('. ').pop(), M.vueA(16384, 8000)]"))
     except Exception:
         echecs.append('étendue vue par satellite')
+    try:  # décor réel, puis descente de la piste qui passe dans la montagne
+        p.evaluate("(()=>{Object.assign(M.goal,{x:wx(5236),z:wz(10541),d:2.2,p:22,az:330});M.fly=null;M.apres=null})()")
+        rendu(p, 40)
+        attendre(p, 'M.dec.id >= 0', 40)
+        rendu(p)
+        print('  décor :', p.evaluate("[M.dec.bati.reduce((a,b)=>a+b.L.length,0)+' bâtiments', M.dec.remontees.length+' remontées', M.tun.L.length+' tunnels', (M.tun.act||{}).n]"))
+        x = p.evaluate("""(()=>{let r=null;for(const k of M.morceaux)for(const f of k.F)if(f.n==='Le Tunnel'&&f.L>1.5&&!r)r={f,k};M.partir(r);M.desc.pause=true;const u=M.desc.tu[0],o=[];
+          for(const s of [.4,u.a+.07,u.b+.2]){M.desc.s=s;for(let i=0;i<6;i++)M.dessiner(.05);o.push(Math.round(M.desc.alt)+' m'+(M.desc.so>.5?' sous la montagne':''))}const g=M.R.getContext().getError();document.querySelector('#dq').click();return [o.join(', '),g,!M.desc]})()""")
+        print('  descente :', x)
+        if x[1] or not x[2] or 'sous la montagne' not in x[0]:
+            echecs.append('descente')
+    except Exception as e:
+        echecs.append('décor')
+        print('  décor : échec,', str(e)[:300])
     p.evaluate("document.querySelector('#hl')?.click()")
     try:
         attendre(p, 'HL.liste.length > 0 && HL.cours === null', 120)

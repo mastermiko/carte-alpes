@@ -1,7 +1,12 @@
-name: Essai du site en ligne
+name: Essai du site
 
 on:
   workflow_dispatch:
+    inputs:
+      avant:
+        description: Essayer les fichiers de la branche, avant publication
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -18,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ github.ref_name }}
           persist-credentials: false
       - name: Bibliothèques vérifiées par empreinte
         run: |
@@ -26,5 +31,11 @@ jobs:
           "$RUNNER_TEMP/v/bin/pip" install -q --require-hashes --only-binary :all: -r outils/exigences-essai.txt
       - name: Navigateur
         run: '"$RUNNER_TEMP/v/bin/playwright" install --with-deps ${{ matrix.moteur }} > /dev/null'
+      - name: Copie locale du site, avant publication
+        if: inputs.avant
+        run: |
+          sed -i 's/; upgrade-insecure-requests//' site/index.html
+          python3 -m http.server 8123 --bind 127.0.0.1 -d site > /dev/null 2>&1 &
+          echo 'SITE=http://127.0.0.1:8123/' >> "$GITHUB_ENV"
       - name: Essai
         run: 'LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$RUNNER_TEMP/v/bin/python" outils/essai_en_ligne.py ${{ matrix.moteur }}'
