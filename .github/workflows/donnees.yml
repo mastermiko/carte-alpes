@@ -7,7 +7,7 @@ on:
         description: Donnée à produire
         type: choice
         required: true
-        options: [decor, relief, ete, parcs, historique, webcams]
+        options: [forets, batiments, relief, ete, parcs, historique, webcams]
 
 permissions: {}
 
@@ -29,20 +29,25 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/v"
           "$RUNNER_TEMP/v/bin/pip" install -q --require-hashes --only-binary :all: -r outils/exigences.txt
-      - name: Décor des domaines
-        if: inputs.quoi == 'decor'
+      - name: Forêts des domaines
+        if: inputs.quoi == 'forets'
         run: |
           "$RUNNER_TEMP/v/bin/pip" install -q --require-hashes --only-binary :all: -r outils/exigences-decor.txt
           "$RUNNER_TEMP/v/bin/python" outils/decor.py fond
           "$RUNNER_TEMP/v/bin/python" outils/decor.py forets
+      - name: Bâtiments, remontées, pistes et tunnels
+        if: inputs.quoi == 'batiments'
+        run: |
+          "$RUNNER_TEMP/v/bin/pip" install -q --require-hashes --only-binary :all: -r outils/exigences-decor.txt
           sudo apt-get update -qq
           sudo apt-get install -y -qq osmium-tool > /dev/null
           for n in 1 2 3 4 5 6; do
-            curl -sSf --proto '=https' --connect-timeout 20 -o "$RUNNER_TEMP/alpes.osm.pbf" https://download.geofabrik.de/europe/alps-latest.osm.pbf &&
-            curl -sSf --proto '=https' --connect-timeout 20 -o "$RUNNER_TEMP/alpes.md5" https://download.geofabrik.de/europe/alps-latest.osm.pbf.md5 &&
-            [ "$(cut -d' ' -f1 "$RUNNER_TEMP/alpes.md5")" = "$(md5sum "$RUNNER_TEMP/alpes.osm.pbf" | cut -d' ' -f1)" ] && break
+            curl -sSfL --proto '=https' --proto-redir '=https' --connect-timeout 20 -w '%{http_code} %{size_download} %{url_effective}\n' -o "$RUNNER_TEMP/alpes.osm.pbf" https://download.geofabrik.de/europe/alps-latest.osm.pbf &&
+            curl -sSfL --proto '=https' --proto-redir '=https' --connect-timeout 20 -o "$RUNNER_TEMP/alpes.md5" https://download.geofabrik.de/europe/alps-latest.osm.pbf.md5 &&
+            [ "$(cut -d' ' -f1 "$RUNNER_TEMP/alpes.md5")" = "$(md5sum "$RUNNER_TEMP/alpes.osm.pbf" | cut -d' ' -f1)" ] && bon=1 && break
             sleep 25
           done
+          [ "$bon" = 1 ] || { echo 'Extrait OpenStreetMap incomplet'; exit 1; }
           "$RUNNER_TEMP/v/bin/python" outils/decor.py osm "$RUNNER_TEMP/alpes.osm.pbf"
           rm -f "$RUNNER_TEMP/alpes.osm.pbf"
       - name: Relief fin des domaines pilotes
