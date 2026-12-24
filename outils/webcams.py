@@ -9,6 +9,16 @@ def ll(x, y):
     return (x + GX * 2048) / k * 360 - 180, math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * (y + GY * 2048) / k))))
 
 
+def nom(titre):
+    """« Commune › Sud-est: Sommet » devient « Sommet » ; coupe entre deux mots."""
+    a, _, b = str(titre or '').partition('›')
+    b = re.sub(r'^\s*(?:North|South|East|West)(?:-(?:north|south|east|west))*\s*(?::|$)', '', b, flags=re.I)
+    t = (texte(b, 200) or texte(a, 200) or 'Webcam').strip(' -,./')
+    if len(t) > 40:
+        t = t[:40].rsplit(' ', 1)[0].rstrip(' -,./(') + '…'
+    return t
+
+
 def principal():
     cle = os.environ.get('WINDY_KEY', '')
     if not cle:
@@ -20,11 +30,13 @@ def principal():
         lo, la = ll(d['x'], d['y'])
         r = min(20, max(4, round(max(d['bb'][2] - d['bb'][0], d['bb'][3] - d['bb'][1]) * .0133 + 2)))
         o = lire_json(f'https://api.windy.com/webcams/api/v3/webcams?nearby={la:.4f},{lo:.4f},{r}&limit=20&include=player,location', entetes={'x-windy-api-key': cle}, maxi=2_000_000) or {}
-        L = []
+        L, vus = [], {}
         for w in o.get('webcams', []):
             u = (w.get('player') or {}).get('day')
             if w.get('status') == 'active' and isinstance(u, str) and re.fullmatch(r'https://webcams\.windy\.com/[\w/.?=&-]+', u):
-                L.append([texte(w.get('title'), 40), u])
+                t = nom(w.get('title'))
+                vus[t] = vus.get(t, 0) + 1
+                L.append([t if vus[t] == 1 else f'{t} {vus[t]}', u])
         if L:
             W[d['id']] = L[:6]
     if len(W) < 20:
