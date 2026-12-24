@@ -185,9 +185,34 @@ def osm(pbf):
             print(f'{i} {n} : {len(bat)} bâtiments, {len(L[i])} remontées dont {sum(any(l[2]) for l in L[i])} avec pylônes, {len(A[i])} pistes surfaciques, {len(V[i])} routes, {len(o) / 1e3:.0f} ko')
     print(f'{len(D)} domaines, {total / 1e6:.1f} Mo')
     U = [list(x) for x in {json.dumps(u): u for u in U}.values()]
+    U = [u for u in U if u[0] or couvert(u[2])]
     with open(os.path.join(RACINE, 'data', 'tunnels.json'), 'w') as f:
         json.dump(U, f, ensure_ascii=False, separators=(',', ':'))
     print(len(U), 'tunnels :', [(u[1], round(sum(math.dist(a, b) for a, b in zip(u[2], u[2][1:])) * KM), u[2][0]) for u in U])
+
+
+def couvert(P):
+    """Vrai si la montagne passe d'au moins 3 m au-dessus du tunnel : écarte les simples passages sous un pont."""
+    from relief_fin import tuile
+    P = np.asarray(P)
+    l = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(P, axis=0).T))])
+    if l[-1] * KM < 14:
+        return False
+    s = np.linspace(0, l[-1], max(6, int(l[-1] * KM / 4)))
+    H = []
+    for x, y in zip(np.interp(s, l, P[:, 0]), np.interp(s, l, P[:, 1])):
+        u, v = (x + GX * 2048) * 4, (y + GY * 2048) * 4  # niveau 13, tuiles de 512 pixels
+        k = (13, int(u // 512), int(v // 512))
+        if k not in TUILES:
+            TUILES[k] = tuile(*k)
+        if TUILES[k] is None:
+            return True
+        H.append(float(TUILES[k][int(v % 512), int(u % 512)]))
+    H = np.array(H)
+    return bool((H - np.interp(s, [0, l[-1]], [H[0], H[-1]])).max() >= 3)
+
+
+TUILES = {}
 
 
 def reperes():
