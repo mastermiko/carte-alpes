@@ -128,7 +128,7 @@ def osm(pbf):
             if not G:
                 continue
             for R in G():
-                P = np.array([px(la, lo) for lo, la in R])
+                P = np.array([px(q[0], q[1]) for q in R])
                 m = P.mean(0)
                 ou = [ids[k] for k in np.nonzero((cadres[:, 0] <= m[0]) & (cadres[:, 1] <= m[1]) & (cadres[:, 2] > m[0]) & (cadres[:, 3] > m[1]))[0]]
                 if not ou:
