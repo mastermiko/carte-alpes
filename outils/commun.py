@@ -3,7 +3,8 @@ import gzip, json, math, os, re, struct, time, unicodedata, urllib.error, urllib
 from urllib.parse import urlsplit
 
 HOTES = {'static.avalanche.report', 'measurement-api.slf.ch', 'api.skiradar.fr', 'api.meteofrance.com',
-         'tiles.mapterhorn.com', 'overpass-api.de', 'api.windy.com'}
+         'tiles.mapterhorn.com', 'overpass-api.de', 'api.windy.com',
+         'catalogue.dataspace.copernicus.eu', 'eodata.dataspace.copernicus.eu'}
 RACINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'site')
 GX, GY, PXW, PXH = 263, 178, 32768, 20480  # origine (tuile de niveau 9) et taille de la carte en pixels de niveau 12
 
