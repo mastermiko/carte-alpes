@@ -312,7 +312,7 @@ void main(){
   vec4 c=position.y<.5?p:q; vec3 W=mix(A.xyz,B.xyz,position.y); vW=W; vec2 pb=W.xz/${S}+vec2(${OX}.,${OY}.); vBo=min(min(pb.x-60.,${PXW}.-460.-pb.x),${PXH}.-1500.-pb.y); float ds=c.w; vD=ds; float dpr=max(1.,uRes.y/1000.);
   float kp=uRes.y*.5*projectionMatrix[1][1]/ds; float lg,mn,mx;
   bool sel=uSel>=0.&&abs(float(dm)-uSel)<.5; vHl=(uSel<0.||sel)?1.:0.;
-  if(uCarto<.5){ if(cl<10){ lg=.0115*kp; mn=(sel?1.35:.95); mx=6.5; } else { lg=.0045*kp; mn=.75; mx=2.6; } mn*=mix(1.,.62,smoothstep(40.,160.,ds)); }
+  if(uCarto<.5){ if(cl<10){ lg=.0115*kp; mn=(sel?1.35:.95); mx=6.5; } else { lg=.0045*kp; mn=1.15; mx=2.4; } mn*=mix(1.,.62,smoothstep(40.,160.,ds)); }
   else { if(cl==0){ lg=.03*kp; mn=.8; mx=1.5; } else if(cl==1){ float r=float(dm); lg=(.004+r*.00030)*kp; mn=(.28+r*.0052)*mix(1.,.75,smoothstep(150.,600.,uCamD)); mx=5.; } else if(cl==5){ lg=.02*kp; mn=1.2; mx=2.; } else { lg=.03*kp; mn=cl==2?1.15:.75; mx=cl==2?2.:1.3; } }
   if(uCarto>.5&&cl!=1) mn*=mix(1.,.68,smoothstep(150.,600.,uCamD)); float hw=clamp(lg,mn*dpr,mx*dpr); if(uCas>.5){ if(hw<2.1*dpr||cl>=10){ gl_Position=vec4(2.,2.,2.,1.); return; } hw+=1.25*dpr; } vWp=hw; float wd=hw+1.2; vLg=l; vU=vec2(position.x*wd,position.y<.5?-wd:l+wd);
   vec2 off=n*position.x*wd+d*(position.y<.5?-1.:1.)*wd; c.xy+=off/(uRes*.5)*c.w;
@@ -325,7 +325,7 @@ void main(){
     if(vC<10){ c=vC==0?vec3(.05,.60,.22):vC==1?vec3(.03,.33,.88):vC==2?vec3(.88,.06,.09):vC==3?vec3(.055,.06,.075):vC==4?vec3(.95,.52,.02):vec3(.45,.48,.52);
       if(uCas>.5) c=vec3(.97);
       if(vC==4&&fract(vS*8.)>.55) a=0.; }
-    else { c=vC==13?vec3(.35,.16,.40):vec3(.10,.13,.20); float pas=vC==10?.42:vC==11?.10:.07; if(vC<13&&vWp>1.05){ float f=fract(vS/pas-uT*(vC==10?.10:.24)); float g=smoothstep(.16,.10,abs(f-.5)); c=mix(c,vC==10?vec3(1.,.93,.75):vec3(.75,.85,.95),g*.9*smoothstep(1.05,1.7,vWp)); } }
+    else { float pas=exp2(ceil(log2(max(uCamD*.008,.03)))),f=abs(fract(vS/pas-uT*.3)-.5),bl=.6/max(vWp,.1); c=mix(vec3(.27,.32,.41),vec3(.90,.92,.95),smoothstep(.30,.24,f)*(1.-smoothstep(.62-bl*.5,.62+bl*.5,abs(vU.x)/max(vWp,.1)))); }
     a*=mix(.24,1.,vHl)*mix(1.,.55,smoothstep(60.,240.,vD))*(1.-smoothstep(330.,520.,uCamD));
   } else {
     if(vC==0){ c=vec3(.42,.12,.46); if(fract(vS/max(vD*.018,.12))>.62) a=0.; a*=.8; }
@@ -416,7 +416,7 @@ M.masque = function (parcs, dom) {
 };
 
 // ───────────────────────── caméra
-const DMIN = .7, DMAX = 1150, dir = new THREE.Vector3();
+const DMIN = .7, DMAX = 2400, dir = new THREE.Vector3();
 function borne(g) { g.d = clamp(g.d, DMIN, DMAX); g.p = clamp(g.p, 6, 89.5); g.x = clamp(g.x, wx(300), wx(PXW - 700)); g.z = clamp(g.z, wz(100), wz(PXH - 1700)); }
 M.descendre = function (P) { // P : points {px, py} du haut vers le bas
   M.fly = null; M.survol = false; const L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i].px - P[i - 1].px, P[i].py - P[i - 1].py) * S);
