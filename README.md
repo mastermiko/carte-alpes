@@ -16,6 +16,8 @@ Données de fond : `relief` (10 domaines les plus fréquentés, environ 6,6 m), 
 
 Chaque production vérifie son résultat et ne modifie rien en cas de donnée incomplète.
 
+Contrôles à la main : `essai-en-ligne.yml` ouvre le site publié dans Chromium, Firefox et WebKit, avec et sans réseau ; `essai-satellite.yml` vérifie l'accès aux images de neige.
+
 ## Sécurité
 
 - Aucun secret dans le code ni dans les pages.

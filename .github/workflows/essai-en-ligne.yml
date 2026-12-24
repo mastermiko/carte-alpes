@@ -1,0 +1,30 @@
+name: Essai du site en ligne
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  essai:
+    strategy:
+      fail-fast: false
+      matrix:
+        moteur: [chromium, firefox, webkit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Bibliothèques vérifiées par empreinte
+        run: |
+          python3 -m venv "$RUNNER_TEMP/v"
+          "$RUNNER_TEMP/v/bin/pip" install -q --require-hashes --only-binary :all: -r outils/exigences-essai.txt
+      - name: Navigateur
+        run: '"$RUNNER_TEMP/v/bin/playwright" install --with-deps ${{ matrix.moteur }} > /dev/null'
+      - name: Essai
+        run: '"$RUNNER_TEMP/v/bin/python" outils/essai_en_ligne.py ${{ matrix.moteur }}'

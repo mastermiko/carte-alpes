@@ -57,7 +57,7 @@ const TOUT = () => {
   const g = $('gauche').getBoundingClientRect(), b = $('bas').getBoundingClientRect(), o = $('outils').getBoundingClientRect(), etroit = M.w < 900, R = [(etroit ? 0 : g.right) + 40, (etroit ? g.top + Math.min(g.height, M.h * .3) : 0) + 48, (etroit ? M.w : o.left) - 40, b.top - 22];
   let c = cadrer(0, 64, R); if ((R[3] - R[1]) / (R[2] - R[0]) > 1.15) for (let a = 15; a <= 60; a += 5) { const e = cadrer(a, 64, R); if (e.d < c.d * .97) c = e; } return c;
 };
-const marges = () => { const g = M.w >= 900 && !$('gauche').classList.contains('plie') ? 356 : 0, f = !$('fiche').hidden && M.w >= 720 ? $('fiche').offsetWidth + 10 : 0; M.padX = (g - f) / 2; M.padY = !$('fiche').hidden && M.w < 720 ? M.h * .24 : 0; if (M.w >= 720) { for (const i of ['bas', 'leg', 'plateau', 'posi']) $(i).style.left = `calc(50% + ${M.padX}px)`; for (const i of ['leg', 'plateau', 'posi']) $(i).style.maxWidth = Math.min(560, M.w - g - f - 140) + 'px'; $('bas').classList.toggle('etroit', M.w - g - f < 930); $('info').style.left = g + 12 + 'px'; $('outils').style.right = (f || 2) + (f ? 12 : 10) + 'px'; $('calques').style.right = (f || 2) + (f ? 64 : 62) + 'px'; } else { for (const i of ['bas', 'leg', 'info', 'plateau', 'posi']) $(i).style.left = $(i).style.maxWidth = ''; $('outils').style.right = $('calques').style.right = ''; } M.dirty = true; };
+const marges = () => { const g = M.w >= 900 && !$('gauche').classList.contains('plie') ? 356 : 0, f = !$('fiche').hidden && M.w >= 720 ? $('fiche').offsetWidth + 10 : 0; M.padX = (g - f) / 2; M.padY = !$('fiche').hidden && M.w < 720 ? M.h * .24 : 0; if (M.w >= 720) { for (const i of ['bas', 'leg', 'plateau', 'posi']) $(i).style.left = `calc(50% + ${M.padX - 28}px)`; $('bas').style.maxWidth = M.w - g - f - 90 + 'px'; for (const i of ['leg', 'plateau', 'posi']) $(i).style.maxWidth = Math.min(560, M.w - g - f - 140) + 'px'; $('bas').classList.toggle('etroit', M.w - g - f < 930); $('info').style.left = g + 12 + 'px'; $('outils').style.right = (f || 2) + (f ? 12 : 10) + 'px'; $('calques').style.right = (f || 2) + (f ? 64 : 62) + 'px'; } else { for (const i of ['bas', 'leg', 'info', 'plateau', 'posi']) $(i).style.left = $(i).style.maxWidth = ''; $('outils').style.right = $('calques').style.right = ''; } M.dirty = true; };
 const vueDom = d => { const w = (d.bb[2] - d.bb[0]) * S, h = (d.bb[3] - d.bb[1]) * S, r = Math.max(w * 1.05 / Math.max(.6, Math.min(1.5, M.w / M.h)), h * 1.15, 4); const X = (d.bb[0] + d.bb[2]) / 2, Y = (d.bb[1] + d.bb[3]) / 2; return { x: wx(X), z: wz(Y), d: r * 1.65 + 2, p: 40, az: M.cur.az % 360 }; };
 
 // ───── étiquettes
@@ -141,7 +141,7 @@ function rendre() {
 
 // ───── fiches
 const fiche = $('fiche'), tete = (n, p, f) => `<header><h2>${E(n)}</h2><p>${p}</p>${f ? `<button class="etoile" aria-pressed="${fav.has(n)}" aria-label="Favori">★</button>` : ''}<button class="x" aria-label="Fermer la fiche">${IX}</button></header>`;
-function montrer(h) { $('bulle').hidden = true; fiche.innerHTML = h; fiche.hidden = false; fiche.scrollTop = 0; fiche.querySelector('.x').onclick = fermer; $('calques').hidden = true; $('calq').setAttribute('aria-expanded', false); marges(); }
+function montrer(h) { $('bulle').hidden = true; if (M.w < 1200) $('gauche').classList.add('plie'); /* pas la place pour deux panneaux */ fiche.innerHTML = h; fiche.hidden = false; fiche.scrollTop = 0; fiche.querySelector('.x').onclick = fermer; $('calques').hidden = true; $('calq').setAttribute('aria-expanded', false); marges(); }
 function fermer() { $('bulle').hidden = true; fiche.hidden = true; marges(); sel = null; MU.uSel.value = -1; M.survol = false; M.force = 1; M.dirty = true; rendre(); }
 const webDom = d => (WEB && WEB[d.id] || []).filter(c => /^https:\/\/webcams\.windy\.com\/[\w\/.?=&-]+$/.test(c[1]));
 function blocNeige(d) {
@@ -255,7 +255,7 @@ function boutonHL(d) {
   b.onclick = async () => {
     if (x && !x.perime) { if (b.dataset.sur) { await HL.supprimer(d.id); return; } b.dataset.sur = 1; b.textContent = 'Appuie encore pour retirer'; setTimeout(() => { if (b.isConnected && b.dataset.sur) { delete b.dataset.sur; b.textContent = 'Enregistré hors ligne ✓'; } }, 4000); return; }
     b.disabled = true; b.textContent = 'Enregistrement…'; const maj = p => { const q = $('hl'); if (q && sel === d) q.textContent = `Enregistrement : ${Math.round(p * 100)} %`; };
-    try { await HL.enregistrer(d, maj); } catch (e) { if (sel === d && $('hln')) { boutonHL(d); $('hln').textContent = /^data|^js|^relief|fetch|network/i.test(e.message) ? "Enregistrement interrompu : le réseau a manqué. Rien n'est gardé, réessaie." : e.message; } }
+    try { await HL.enregistrer(d, maj); } catch (e) { if (sel === d && $('hln')) { boutonHL(d); $('hln').textContent = e.message; } }
   };
 }
 let invite = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); invite = e; reserve(); }); addEventListener('appinstalled', () => { invite = null; reserve(); });

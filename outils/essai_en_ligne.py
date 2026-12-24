@@ -1,0 +1,86 @@
+"""Essai du site publié dans un vrai moteur : ouverture, enregistrement d'un domaine, réouverture sans réseau, position simulée."""
+import os, sys, tempfile, time
+from playwright.sync_api import sync_playwright
+
+URL = os.environ.get('SITE', 'https://mastermiko.github.io/carte-alpes/')
+MOTEUR = sys.argv[1]
+GL = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+PRET = "!!(window.M && M.frame > 0 && document.querySelector('#hls') && M.morceaux.length)"
+FIGER = "M.dprMax=M.dpr=.5;M.R.setPixelRatio(.5);M.resize();M.arret=true;0"
+
+
+def attendre(p, test, temps):
+    """Interroge la page sans passer par eval, que sa politique de sécurité interdit."""
+    fin = time.time() + temps
+    while time.time() < fin:
+        try:
+            if p.evaluate(test):
+                return
+        except Exception:
+            pass
+        p.wait_for_timeout(500)
+    raise TimeoutError(test[:60])
+
+
+def ouvrir(c, u, erreurs, temps=240):
+    p = c.new_page()
+    p.on('pageerror', lambda e: erreurs.append(str(e)[:200]))
+    p.on('console', lambda m: erreurs.append(m.text[:200]) if m.type == 'error' else None)
+    t = time.time()
+    p.goto(u, timeout=temps * 1000)
+    attendre(p, PRET, temps)
+    p.evaluate(FIGER)
+    p.wait_for_timeout(2500)
+    return p, round(time.time() - t, 1)
+
+
+def rendu(p, n=30):
+    for _ in range(n):
+        if p.evaluate("(()=>{if(M.fly){Object.assign(M.goal,M.fly.b);M.fly=null;M.apres=null}Object.assign(M.cur,M.goal);M.dessiner(.016);return M.manque})()") == 0 and _ > 2:
+            return 0
+        p.wait_for_timeout(400)
+    return p.evaluate('M.manque')
+
+
+with sync_playwright() as pw, tempfile.TemporaryDirectory() as profil:
+    m = getattr(pw, MOTEUR)
+    opt = dict(viewport={'width': 390, 'height': 844}, color_scheme='dark')
+    if MOTEUR == 'chromium':
+        opt['args'] = GL
+        if os.environ.get('CHROME'):
+            opt['executable_path'] = os.environ['CHROME']
+    if MOTEUR == 'firefox':
+        opt['firefox_user_prefs'] = {'webgl.force-enabled': True, 'webgl.disabled': False}
+    pos = dict(permissions=['geolocation'], geolocation={'latitude': 45.57075, 'longitude': 6.80706, 'accuracy': 12})
+    c, err, echecs = m.launch_persistent_context(profil, **opt, **pos), [], []
+    p, t = ouvrir(c, URL + '#paradiski', err)
+    print(f'{MOTEUR} : ouverture en {t} s, dalles manquantes {rendu(p)}')
+    p.evaluate("document.querySelector('#hl')?.click()")
+    try:
+        attendre(p, 'HL.liste.length > 0 && HL.cours === null', 120)
+        print('  enregistrement :', p.evaluate("HL.liste.map(x => x.n + ' ' + ((x.o + x.s) / 1e6).toFixed(1) + ' Mo').join()"))
+    except Exception:
+        echecs.append('enregistrement')
+        print('  enregistrement : échec,', p.evaluate("document.querySelector('#hln')?.textContent || 'mode hors ligne absent de ce moteur'"))
+    p.evaluate("document.querySelector('#ici').click()")
+    p.wait_for_timeout(5000)
+    rendu(p)
+    x = p.evaluate("[document.querySelector('#posi').textContent, POS.actif, location.hash.length]")
+    print('  position :', x)
+    if not x[1] or 'Arpette' not in x[0]:
+        echecs.append('position')
+    p.close()
+    if 'enregistrement' not in echecs:
+        c.set_offline(True)
+        hors = []
+        try:
+            p, t = ouvrir(c, URL, hors)
+            print(f"  sans réseau : ouverture en {t} s, dalles manquantes {rendu(p)},", p.evaluate("[document.querySelector('#hors').textContent, document.querySelector('#date').textContent]"))
+            p.close()
+        except Exception as e:
+            echecs.append('ouverture sans réseau')
+            print('  sans réseau : échec,', str(e)[:300])
+        c.set_offline(False)
+    print('  erreurs avec réseau :', err or 'aucune')
+    c.close()
+    sys.exit('échec : ' + ', '.join(echecs) if echecs else 0)

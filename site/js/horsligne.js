@@ -43,9 +43,9 @@ HL.enregistrer = async function (d, suivi) {
     const P = HL.paquets(d), prevu = P.reduce((a, x) => a + x.o, 0) + 10.3e6, q = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate().catch(() => null) : null;
     if (q && q.quota && q.quota - q.usage < prevu * 1.3) throw new Error(`Place insuffisante : il faut ${Math.ceil(prevu * 1.3 / 1e6)} Mo libres.`);
     navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {});
+    try { await navigator.serviceWorker.register('sw.js', { scope: './' }); await Promise.race([navigator.serviceWorker.ready, new Promise((_, ko) => setTimeout(ko, 15000))]); } catch { throw new Error('Ce navigateur bloque le mode hors ligne. Ouvre la carte dans Chrome, Safari ou Firefox.'); }
     await caches.delete(eS); await caches.delete(eD); let n = 0; const s = o => { n += o; suivi && suivi(Math.min(1, n / prevu)); };
-    const a = await telecharger(socle(), eS, 'no-cache', s), b = await telecharger(P.map(x => x.u), eD, 'no-cache', s);
-    await navigator.serviceWorker.register('sw.js', { scope: './' }); await navigator.serviceWorker.ready;
+    let a, b; try { a = await telecharger(socle(), eS, 'no-cache', s); b = await telecharger(P.map(x => x.u), eD, 'no-cache', s); } catch { throw new Error("Enregistrement interrompu : le réseau a manqué. Rien n'est gardé, réessaie."); }
     await basculer(eD, nomDom(d.id)); await basculer(eS, SOCLE);
     HL.liste = [{ id: d.id, n: d.n, o: b, s: a, le: new Date().toISOString(), jour: HL.jours.at(-1) || '', v_relief: empreinte(HL.index.relief), v_fin: empreinte(HL.index.fin) }, ...HL.liste.filter(x => x.id !== d.id)]; change();
   } finally { HL.cours = null; caches.delete(eS); caches.delete(eD); HL.surChange && HL.surChange(); }
