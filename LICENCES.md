@@ -8,6 +8,7 @@
 | Pistes, remontées, sommets, limites de parcs | © contributeurs OpenStreetMap, via OpenSkiMap et OpenSkiStats | ODbL |
 | Parcs français ; parc du Triglav | INPN et OpenStreetMap ; CDDA | Licence Ouverte, ODbL ; CC BY 4.0 |
 | Image d'été | Copernicus Sentinel-2, données modifiées | Licence Copernicus |
+| Étendue de la neige | Copernicus Land Monitoring Service, Fractional Snow Cover (20 m), informations de l'Union européenne, modifiées | Accès libre, source citée |
 | Villes ; glaciers et frontières | GeoNames ; Natural Earth, OpenStreetMap | CC BY 4.0 ; domaine public, ODbL |
 | Stations de mesure | SLF, GeoSphere Austria et services d'avalanche, via avalanche.report | CC BY 4.0 pour SLF et GeoSphere ; réseau cité sur chaque station |
 | Risque d'avalanche | Services européens (EAWS), via avalanche.report | Source citée |

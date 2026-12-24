@@ -1,0 +1,54 @@
+name: Neige vue par satellite
+
+on:
+  schedule:
+    # les passages de 10 h 30 sont publiés entre 13 h et 21 h : un assemblage le soir, un autre avant le premier relevé du matin
+    - cron: '47 3,19 * 11,12,1-5 *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: satellite
+  cancel-in-progress: false
+
+jobs:
+  assembler:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: Bibliothèques vérifiées par empreinte
+        run: |
+          python3 -m venv "$RUNNER_TEMP/v"
+          "$RUNNER_TEMP/v/bin/pip" install -q --require-hashes --only-binary :all: -r outils/exigences.txt
+      - name: Essais hors ligne
+        run: cd outils && "$RUNNER_TEMP/v/bin/python" essais_satellite.py
+      - name: Assemblage des passages
+        env:
+          COPERNICUS_CLE: ${{ secrets.COPERNICUS_CLE }}
+          COPERNICUS_SECRET: ${{ secrets.COPERNICUS_SECRET }}
+        run: '"$RUNNER_TEMP/v/bin/python" outils/satellite.py "$RUNNER_TEMP/vue"'
+      - name: Rangement hors de l'historique
+        # la branche « satellite » ne garde qu'un seul enregistrement, remplacé d'un coup : le dépôt ne grossit pas
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -q --orphan satellite
+          cp "$RUNNER_TEMP"/vue/neige-vue* .
+          git add -f neige-vue*
+          git commit -q -m "Neige vue par satellite, $(date -u +%F)"
+          git push -q -f origin satellite
+
+  publier:
+    if: ${{ !github.event.repository.private }}
+    needs: assembler
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/publier.yml

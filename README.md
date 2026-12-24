@@ -9,14 +9,17 @@ La carte ne remplace ni le bulletin d'avalanche officiel ni l'avis d'un professi
 | Tâche | Fichier | Déclenchement |
 | --- | --- | --- |
 | Publication | `.github/workflows/publier.yml` | À chaque modification de `site/` |
-| Neige du jour | `.github/workflows/neige.yml` | Deux fois par jour de novembre à mai, chaque lundi le reste de l'année |
+| Neige du jour | `.github/workflows/neige.yml` | Quatre fois par jour de novembre à mai, chaque lundi le reste de l'année |
+| Neige vue par satellite | `.github/workflows/satellite.yml` | Deux fois par jour de novembre à mai |
 | Données de fond | `.github/workflows/donnees.yml` | À la main, onglet Actions |
 
 Données de fond : `relief` (10 domaines les plus fréquentés, environ 6,6 m), `ete` (image Sentinel-2), `parcs` (limites exactes), `historique` (jours passés depuis le 1er décembre), `webcams` (demande le secret `WINDY_KEY`).
 
+Neige vue par satellite : `outils/satellite.py` assemble les passages Copernicus des 14 derniers jours et garde, en chaque point, le dernier sans nuage. Le poids d'une observation baisse avec son âge, et tombe si les stations voisines ont mesuré depuis une chute de neige ou une fonte. Demande les secrets `COPERNICUS_CLE` et `COPERNICUS_SECRET`. Le résultat (environ 4 Mo) est rangé sur la branche `satellite`, qui ne garde qu'un enregistrement ; `publier.yml` l'ajoute au site. S'il manque, la carte affiche la neige calculée seule.
+
 Chaque production vérifie son résultat et ne modifie rien en cas de donnée incomplète.
 
-Contrôles à la main : `essai-en-ligne.yml` ouvre le site publié dans Chromium, Firefox et WebKit, avec et sans réseau ; `essai-satellite.yml` vérifie l'accès aux images de neige.
+Contrôles à la main : `essai-en-ligne.yml` ouvre le site publié dans Chromium, Firefox et WebKit, avec et sans réseau.
 
 ## Sécurité
 
@@ -31,6 +34,6 @@ Contrôles à la main : `essai-en-ligne.yml` ouvre le site publié dans Chromium
 ## Essai en local
 
 ```
-cd outils && python3 essais.py
+cd outils && python3 essais.py && python3 essais_satellite.py
 cd ../site && python3 -m http.server 8000
 ```

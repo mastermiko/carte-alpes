@@ -30,6 +30,18 @@ jobs:
         with:
           ref: main
           persist-credentials: false
+      - name: Neige vue par satellite
+        # rangée sur sa propre branche ; si elle manque, la carte se publie sans elle
+        id: satellite
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: satellite
+          path: satellite
+          persist-credentials: false
+      - name: Ajout au site
+        if: steps.satellite.outcome == 'success'
+        run: cp satellite/neige-vue.json satellite/neige-vue.jpg satellite/neige-vue-m.jpg satellite/neige-vue-age.png site/data/
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
