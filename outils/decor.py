@@ -39,7 +39,7 @@ def extraire(pbf, tmp):
     with open(zone, 'w') as f:
         json.dump({'type': 'Feature', 'properties': {}, 'geometry': {'type': 'MultiPolygon', 'coordinates': F}}, f)
     a, b, c = (os.path.join(tmp, x) for x in ('a.osm.pbf', 'b.osm.pbf', 'c.geojsonseq'))
-    cle = ['nwr/aerialway', 'wr/piste:type=downhill', 'wa/building', 'w/highway=primary,secondary,tertiary,unclassified,residential,trunk']
+    cle = ['nwr/aerialway', 'wr/piste:type=downhill', 'wa/building', 'w/railway=funicular,rack,narrow_gauge,light_rail', 'w/highway=primary,secondary,tertiary,unclassified,residential,trunk']
     subprocess.run(['osmium', 'tags-filter', '-O', '-o', a, pbf, *cle], check=True)
     subprocess.run(['osmium', 'extract', '-O', '-s', 'complete_ways', '-p', zone, '-o', b, a], check=True)
     subprocess.run(['osmium', 'export', '-O', '-f', 'geojsonseq', '-x', 'print_record_separator=false', '-o', c, b], check=True)
@@ -114,7 +114,9 @@ def pylones(pbf):
 def osm(pbf):
     os.makedirs(SORTIE, exist_ok=True)
     D = domaines()
-    B, L, A, V = ({i: [] for i, _, _ in D} for _ in range(4))  # bâtiments, lignes de remontées, aires de pistes, voies
+    B, L, A, V = ({i: [] for i, _, _ in D} for _ in range(4))
+    U = []  # tunnels des pistes et des funiculaires
+    # bâtiments, lignes de remontées, aires de pistes, voies
     cadres = np.array([c for _, _, c in D], float)
     ids = [i for i, _, _ in D]
     with tempfile.TemporaryDirectory(dir=os.environ.get('RUNNER_TEMP')) as tmp:
@@ -132,6 +134,9 @@ def osm(pbf):
                 m = P.mean(0)
                 ou = [ids[k] for k in np.nonzero((cadres[:, 0] <= m[0]) & (cadres[:, 1] <= m[1]) & (cadres[:, 2] > m[0]) & (cadres[:, 3] > m[1]))[0]]
                 if not ou:
+                    continue
+                if g['type'] == 'LineString' and (t.get('tunnel', 'no') != 'no' or t.get('covered') == 'yes') and (t.get('piste:type') == 'downhill' or t.get('railway') in ('funicular', 'rack')):
+                    U.append((0 if 'piste:type' in t else 1, t.get('piste:name') or t.get('name') or '', simplifier(P, .05).round(2).tolist()))
                     continue
                 if t.get('aerialway') in TYPES and g['type'] == 'LineString':
                     f = [tuple(round(v, 6) for v in q[:2]) in Y for q in R]
@@ -178,6 +183,10 @@ def osm(pbf):
         if i < 12 or len(o) > 200_000:
             print(f'{i} {n} : {len(bat)} bâtiments, {len(L[i])} remontées dont {sum(any(l[2]) for l in L[i])} avec pylônes, {len(A[i])} pistes surfaciques, {len(V[i])} routes, {len(o) / 1e3:.0f} ko')
     print(f'{len(D)} domaines, {total / 1e6:.1f} Mo')
+    U = [list(x) for x in {json.dumps(u): u for u in U}.values()]
+    with open(os.path.join(RACINE, 'data', 'tunnels.json'), 'w') as f:
+        json.dump(U, f, ensure_ascii=False, separators=(',', ':'))
+    print(len(U), 'tunnels :', [(u[1], round(sum(math.dist(a, b) for a, b in zip(u[2], u[2][1:])) * KM), u[2][0]) for u in U])
 
 
 def reperes():

@@ -37,7 +37,12 @@ jobs:
           "$RUNNER_TEMP/v/bin/python" outils/decor.py forets
           sudo apt-get update -qq
           sudo apt-get install -y -qq osmium-tool > /dev/null
-          curl -sSf --proto '=https' --retry 8 --retry-delay 15 --retry-all-errors --connect-timeout 20 -C - -o "$RUNNER_TEMP/alpes.osm.pbf" https://download.geofabrik.de/europe/alps-latest.osm.pbf
+          for n in 1 2 3 4 5 6; do
+            curl -sSf --proto '=https' --connect-timeout 20 -o "$RUNNER_TEMP/alpes.osm.pbf" https://download.geofabrik.de/europe/alps-latest.osm.pbf &&
+            curl -sSf --proto '=https' --connect-timeout 20 -o "$RUNNER_TEMP/alpes.md5" https://download.geofabrik.de/europe/alps-latest.osm.pbf.md5 &&
+            [ "$(cut -d' ' -f1 "$RUNNER_TEMP/alpes.md5")" = "$(md5sum "$RUNNER_TEMP/alpes.osm.pbf" | cut -d' ' -f1)" ] && break
+            sleep 25
+          done
           "$RUNNER_TEMP/v/bin/python" outils/decor.py osm "$RUNNER_TEMP/alpes.osm.pbf"
           rm -f "$RUNNER_TEMP/alpes.osm.pbf"
       - name: Relief fin des domaines pilotes
