@@ -145,6 +145,28 @@ def pages_ski():
     return sorted(set(R))
 
 
+def garder(nom, neuf, avant, cle, panne=False):
+    """Plusieurs passages par jour : si une source est muette, ou a perdu plus d'un cinquième de ses lignes,
+    celles du passage précédent complètent les nouvelles. Une ligne reçue remplace toujours l'ancienne."""
+    if not avant or (not panne and len(neuf) >= .8 * len(avant)):
+        return neuf
+    vus = {cle(x) for x in neuf}
+    reste = [x for x in avant if cle(x) not in vus]
+    if reste:
+        print(f'::warning::{nom} : {len(neuf)} lignes reçues, {len(reste)} gardées du passage précédent')
+    return neuf + reste
+
+
+def precedent(d):
+    """Lignes déjà enregistrées pour ce jour, ou rien au premier passage."""
+    try:
+        o = charger(f'jours/{d}.json')
+    except (OSError, ValueError):
+        o = {}
+    lire = lambda k, sep: [x for x in str(o.get(k) or '').split(sep) if x]
+    return {'st': lire('st', '\n'), 'res': lire('res', '\n'), 'ris': lire('ris', ' '), 'bra': lire('bra', '\n')}
+
+
 def jour(d, archive=False):
     codes = list(charger('regions.json'))
     midi = dt.datetime.combine(d, dt.time(12), PARIS)
@@ -160,17 +182,29 @@ def jour(d, archive=False):
                 return L
         return []
     S = essai('stations automatiques', linea, [])
+    panne = not S
     if not archive:
-        S = essai('observateurs suisses', lambda: stations_slf(lire_json('https://measurement-api.slf.ch/public/api/study-plot/measurements'), lire_json('https://measurement-api.slf.ch/public/api/study-plot/stations'), quand), []) + S
-    S = tri(S)
+        suisses = essai('observateurs suisses', lambda: stations_slf(lire_json('https://measurement-api.slf.ch/public/api/study-plot/measurements'), lire_json('https://measurement-api.slf.ch/public/api/study-plot/stations'), quand), [])
+        panne = panne or not suisses
+        S = suisses + S
+    S = [f'{n};{la:.3f};{lo:.3f};{z};{h};{r}' for n, la, lo, z, h, r in tri(S)]
     ris = essai('régions avalanche', lambda: risques(lire_json(f'{AR}/eaws_bulletins/{d}/{d}.ratings.json'), codes), [])
     ski = [] if archive else essai('stations de ski', pages_ski, [])
     bra = [] if archive else essai('massifs français', lambda: [x for x in (ligne_bra(n, lire(f'https://api.meteofrance.com/files/mountain/bulletins/BRA{n:02d}.xml', maxi=900_000)) for n in range(1, 24)) if x], [])
+    if not archive:
+        av = precedent(d)
+        if av['st'] and not (S or ris or ski or bra):
+            print('::warning::aucune source ne répond : la fiche du jour reste inchangée')
+            return True
+        S = garder('stations de mesure', S, av['st'], lambda x: tuple(x.split(';')[:3]), panne)
+        ris = garder('risque avalanche', ris, av['ris'], lambda x: x.split(':')[0])
+        ski = garder('stations de ski', ski, av['res'], lambda x: x.split(';')[0])
+        bra = garder('massifs français', bra, av['bra'], lambda x: x.split('|')[0])
     if len(S) < 60:
         print(f'::warning::{d} : {len(S)} stations seulement, jour non enregistré')
         return False
     ecrire(f'jours/{d}.json', {'v': 3, 'd': d.isoformat(), 'maj': dt.datetime.now(dt.timezone.utc).isoformat()[:16] + 'Z',
-                               'st': '\n'.join(f'{n};{la:.3f};{lo:.3f};{z};{h};{r}' for n, la, lo, z, h, r in S), 'res': '\n'.join(ski), 'ris': ' '.join(ris), 'bra': '\n'.join(bra)})
+                               'st': '\n'.join(S), 'res': '\n'.join(ski), 'ris': ' '.join(ris), 'bra': '\n'.join(bra)})
     ecrire('jours.json', sorted(set(charger('jours.json')) | {d.isoformat()}))
     return True
 

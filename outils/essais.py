@@ -1,5 +1,5 @@
 """Essais hors ligne : mêmes formes de données que les sources réelles, avec des valeurs piégées."""
-import datetime as dt, collecte as c, commun as m
+import datetime as dt, io, sys, collecte as c, commun as m
 q = dt.datetime(2026, 12, 23, 18, tzinfo=dt.timezone.utc)
 F = lambda n, lo, la, z, hs, t='2026-12-23T18:30:00+01:00', op='LWD Tirol': {'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': [lo, la, z]}, 'properties': {'name': n, 'HS': hs, 'date': t, 'operator': op}}
 L = c.stations_linea({'features': [F('Adamsberg', 10.19, 46.985, 2431, 1.138), F('<img src=x onerror=alert(1)>;x', 11, 47, 2000, .5), F('Vieux', 11, 47.1, 2000, .5, '2026-12-01T10:00:00Z'), F('Hors zone', 2, 42, 2000, .5), F('Sans neige', 11, 47.2, 2000, None), F('Folle', 11, 47.3, 2000, 55)]}, q)
@@ -20,4 +20,13 @@ for u in ('http://api.skiradar.fr/', 'https://exemple.org/', 'https://api.skirad
     except ValueError:
         continue
     raise AssertionError(u)
+sys.stdout, sortie = io.StringIO(), sys.stdout  # alertes volontaires : pas dans le journal
+cle, av = (lambda x: x.split(';')[0]), [f's{i};{i}' for i in range(10)]
+assert c.garder('x', ['s1;9'], [], cle) == ['s1;9']  # premier passage du jour
+assert c.garder('x', [], av, cle) == av  # source en panne : rien n'est perdu
+assert c.garder('x', av[:9], av, cle) == av[:9]  # petite variation normale : données du dernier passage
+r = c.garder('x', ['s1;99', 's2;98'], av, cle)
+assert len(r) == 10 and r[:2] == ['s1;99', 's2;98'] and 's1;1' not in r  # panne partielle : le neuf passe devant
+assert len(c.garder('x', av[:9], av, cle, True)) == 10 and c.precedent('1999-01-01') == {'st': [], 'res': [], 'ris': [], 'bra': []}
+sys.stdout = sortie
 print('essais réussis')
