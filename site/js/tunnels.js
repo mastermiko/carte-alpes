@@ -49,14 +49,15 @@ let matTu = null; function tube(t) {
 }
 const U_HT = () => mix(1, .001 / U.uEx.value, .45); // mètres d'altitude pour un mètre d'objet
 // ───────────────────────── à chaque image
+const masque = (p, h) => { const c = M.cam.position, X = pxx(c.x), Y = pxy(c.z), y0 = c.y / U.uEx.value; for (let i = 1; i < 60; i++) { const t = i / 60; if (M.sol(mix(X, p[0], t), mix(Y, p[1], t)) > mix(y0, h, t) + 5) return true; } return false; }; // un autre relief cache-t-il cette entrée ?
 let tTu = 0; M.tunnel = function () {
   if (!TUN.m) return; if (TUN.prets < M.morceaux.length) couper(); const T = performance.now(); if (T - tTu < 260 && !TUN.vite) return; tTu = T; TUN.vite = false;
   const X = pxx(M.foc.x), Y = pxy(M.foc.z), c = M.cur, pres = M.desc || c.d < 26, D = TUN.m.geometry.attributes.iA.data; let maj = false, b = null, m = M.desc ? 1500 : 2600; const sol = TUN.vu !== M.verSol; TUN.vu = M.verSol; TUN.m.visible = !!pres && !M.desc;
   for (const t of TUN.L) { const p = t.P[0], q = t.P.at(-1), d = Math.min(Math.hypot(p[0] - X, p[1] - Y), Math.hypot(q[0] - X, q[1] - Y)) * KM; let on = pres && d < 14000; if (on && (sol || !t.on)) { const h = [M.sol(p[0], p[1]), M.sol(q[0], q[1])]; if (Math.abs(h[0] - t.h[0]) + Math.abs(h[1] - t.h[1]) > .3) { t.h = h; maj = true; if (TUN.act === t) TUN.act = null; } }
-    if (on && !M.desc) on = (t.k ? M.lifts : M.dif[Math.min(t.c, 5)]) && !(M.cache(p[0], p[1], t.h[0] - 21) && M.cache(q[0], q[1], t.h[1] - 21)); // caché derrière un autre relief : pas de pointillés
+    if (on && !M.desc) on = (t.k ? M.lifts : M.dif[Math.min(t.c, 5)]) && !(masque(p, t.h[0]) && masque(q, t.h[1])); // caché derrière un autre relief : pas de pointillés
     if (on !== t.on || maj && on) { t.on = on; for (let i = 1; i < t.P.length; i++) { const o = (t.o + i - 1) * 8; D.array[o + 2] = mix(t.h[0], t.h[1], t.l[i - 1] / t.T); D.array[o + 6] = mix(t.h[0], t.h[1], t.l[i] / t.T); D.array[o + 7] = on ? t.c * 1024 + t.d : 9216; } D.needsUpdate = true; M.dirty = true; }
     if (!t.k && d < m && (M.desc || c.d < 9)) { m = d; b = t; } }
-  if (b !== TUN.act || b && TUN.ex !== U.uEx.value) { TUN.ex = U.uEx.value; tube(b); M.dirty = true; }
+  if (b !== TUN.act || b && (TUN.ex !== U.uEx.value || TUN.vt !== M.verSol)) { TUN.vt = M.verSol; TUN.ex = U.uEx.value; tube(b); M.dirty = true; }
 };
 // parcours de descente : portions souterraines, avec l'altitude du tunnel et non celle de la montagne
 M.passages = function (D) { D.tu = []; for (const t of TUN.L) { if (t.k) continue; let a = null, b = null, s0 = 0, s1 = 0; for (let s = 0; s <= D.T; s += .004) { const p = surPiste(D, s); if (p[0] < t.bb[0] || p[0] > t.bb[2] || p[1] < t.bb[1] || p[1] > t.bb[3]) continue; const [d, q] = surTunnel(t, p[0], p[1]); if (d > 13) continue; if (a === null) { a = s; s0 = q; } b = s; s1 = q; } if (a !== null && Math.abs(s1 - s0) > t.T * .6) { t.h = [M.sol(...t.P[0]), M.sol(...t.P.at(-1))]; D.tu.push({ a, b, t, s0, s1 }); } } };

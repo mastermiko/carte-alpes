@@ -245,7 +245,7 @@ function descente({ f, k }) {
   M.surDescente = fin => { const q = D0.s / D0.T; $('faitr').setAttribute('width', q * 300); $('dpt').style.cssText = `left:${q * 100}%;top:${yy(H[Math.round(q * n)]) * 2}%`; if (fin || M.frame % 6 === 0 || !$('dalt').textContent) { $('dalt').textContent = nf(Math.round(D0.alt || P[0].h)); D0.pm = D0.pm === undefined ? D0.pente || 0 : D0.pm + ((D0.pente || 0) - D0.pm) * .4; $('dpe').textContent = Math.max(0, Math.round(D0.pm)); } if (fin) $('dp').textContent = 'Recommencer'; };
 }
 const finD = () => { M.finDescente(); $('descente').hidden = true; document.body.classList.remove('descend'); if (sel) { ouvrirDom(sel, 2); M.zone(sel.r, sel.bb); } };
-addEventListener('keydown', e => { if (!M.desc) return; if (e.key === 'Escape') finD(); if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('dp').click(); } });
+addEventListener('keydown', e => { if (!M.desc) return; if (e.key === 'Escape') finD(); if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('dp').click(); } if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.target.id !== 'dv') { e.preventDefault(); $('dv').value = +$('dv').value + (e.key === 'ArrowUp' ? 5 : -5); $('dv').oninput(); } });
 
 // ───── historique
 let hOuvert = false; function histo() { const L = J.dates, h = $('histo'), i = L.indexOf(J.actuel.d); h.hidden = !hOuvert; $('hbtn').setAttribute('aria-expanded', hOuvert); if (!hOuvert) return; $('hr').max = L.length - 1; $('hr').value = i; $('hr').disabled = L.length < 2; $('hj').textContent = L.length < 2 ? "Un seul jour enregistré. L'historique se remplit à chaque mise à jour quotidienne." : `${dateF(L[0])} – ${dateF(L[L.length - 1])}, ${L.length} jours`; }

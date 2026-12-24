@@ -64,7 +64,8 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as profil:
         attendre(p, 'MU.uVueOn.value > 0', 60)
         print('  étendue vue par satellite :', p.evaluate("[document.querySelector('#prec').textContent.split('. ').pop(), M.vueA(16384, 8000)]"))
     except Exception:
-        echecs.append('étendue vue par satellite')
+        if URL.startswith('https:'):  # l'image du jour n'est ajoutée qu'à la publication
+            echecs.append('étendue vue par satellite')
     try:  # décor réel, puis descente de la piste qui passe dans la montagne
         p.evaluate("(()=>{Object.assign(M.goal,{x:wx(5236),z:wz(10541),d:2.2,p:22,az:330});M.fly=null;M.apres=null})()")
         rendu(p, 40)
