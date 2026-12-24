@@ -27,4 +27,4 @@ jobs:
       - name: Navigateur
         run: '"$RUNNER_TEMP/v/bin/playwright" install --with-deps ${{ matrix.moteur }} > /dev/null'
       - name: Essai
-        run: '"$RUNNER_TEMP/v/bin/python" outils/essai_en_ligne.py ${{ matrix.moteur }}'
+        run: 'LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a "$RUNNER_TEMP/v/bin/python" outils/essai_en_ligne.py ${{ matrix.moteur }}'

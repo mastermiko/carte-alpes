@@ -22,13 +22,17 @@ def attendre(p, test, temps):
     raise TimeoutError(test[:60])
 
 
-def ouvrir(c, u, erreurs, temps=240):
+def ouvrir(c, u, erreurs, temps=150):
     p = c.new_page()
     p.on('pageerror', lambda e: erreurs.append(str(e)[:200]))
     p.on('console', lambda m: erreurs.append(m.text[:200]) if m.type == 'error' else None)
     t = time.time()
     p.goto(u, timeout=temps * 1000)
-    attendre(p, PRET, temps)
+    try:
+        attendre(p, PRET, temps)
+    except TimeoutError:
+        gl = p.evaluate("(()=>{const g=document.createElement('canvas').getContext('webgl2');return g?String(g.getParameter(g.RENDERER))+' textures '+g.getParameter(g.MAX_TEXTURE_SIZE):'WebGL 2 absent'})()")
+        sys.exit(f"échec : la carte ne s'ouvre pas ; message : {p.evaluate('document.querySelector(\"#etat\")?.textContent')} ; images : {p.evaluate('window.M && M.frame')} ; {gl} ; erreurs : {erreurs}")
     p.evaluate(FIGER)
     p.wait_for_timeout(2500)
     return p, round(time.time() - t, 1)
@@ -49,8 +53,9 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as profil:
         opt['args'] = GL
         if os.environ.get('CHROME'):
             opt['executable_path'] = os.environ['CHROME']
-    if MOTEUR == 'firefox':
-        opt['firefox_user_prefs'] = {'webgl.force-enabled': True, 'webgl.disabled': False}
+    if MOTEUR == 'firefox':  # rendu logiciel : la machine d'essai n'a pas de carte graphique
+        opt['firefox_user_prefs'] = {'webgl.force-enabled': True, 'webgl.disabled': False, 'gfx.x11-egl.force-enabled': True, 'geo.provider.testing': True}
+        opt['headless'] = False
     pos = dict(permissions=['geolocation'], geolocation={'latitude': 45.57075, 'longitude': 6.80706, 'accuracy': 12})
     c, err, echecs = m.launch_persistent_context(profil, **opt, **pos), [], []
     p, t = ouvrir(c, URL + '#paradiski', err)
