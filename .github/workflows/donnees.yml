@@ -37,7 +37,7 @@ jobs:
           "$RUNNER_TEMP/v/bin/python" outils/decor.py forets
           sudo apt-get update -qq
           sudo apt-get install -y -qq osmium-tool > /dev/null
-          curl -sSf --proto '=https' -o "$RUNNER_TEMP/alpes.osm.pbf" https://download.geofabrik.de/europe/alps-latest.osm.pbf
+          curl -sSf --proto '=https' --retry 8 --retry-delay 15 --retry-all-errors --connect-timeout 20 -C - -o "$RUNNER_TEMP/alpes.osm.pbf" https://download.geofabrik.de/europe/alps-latest.osm.pbf
           "$RUNNER_TEMP/v/bin/python" outils/decor.py osm "$RUNNER_TEMP/alpes.osm.pbf"
           rm -f "$RUNNER_TEMP/alpes.osm.pbf"
       - name: Relief fin des domaines pilotes
@@ -58,6 +58,7 @@ jobs:
           WINDY_KEY: ${{ secrets.WINDY_KEY }}
         run: '"$RUNNER_TEMP/v/bin/python" outils/webcams.py'
       - name: Enregistrement
+        if: always()
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
