@@ -2,8 +2,8 @@ name: Neige du jour
 
 on:
   schedule:
-    - cron: '12 7 * 11,12,1-5 *' # 8 h 12 à Paris en hiver
-    - cron: '42 12 * 11,12,1-5 *' # 13 h 42 : bulletins du matin des stations
+    # GitHub lance souvent en retard, et saute parfois un passage : quatre horaires, le suivant rattrape
+    - cron: '23 4,6,9,12 * 11,12,1-5 *' # 5 h 23, 7 h 23, 10 h 23 et 13 h 23 à Paris en hiver, une heure de plus en été
     - cron: '12 7 * 6-10 1' # une fois par semaine hors saison
   workflow_dispatch:
 
