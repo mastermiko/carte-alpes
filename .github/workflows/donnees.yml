@@ -7,7 +7,7 @@ on:
         description: Donnée à produire
         type: choice
         required: true
-        options: [sonde, relief, ete, parcs, historique, webcams]
+        options: [decor, relief, ete, parcs, historique, webcams]
 
 permissions: {}
 
@@ -18,7 +18,7 @@ concurrency:
 jobs:
   produire:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     permissions:
       contents: write
     steps:
@@ -29,12 +29,16 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/v"
           "$RUNNER_TEMP/v/bin/pip" install -q --require-hashes --only-binary :all: -r outils/exigences.txt
-      - name: Sonde
-        if: inputs.quoi == 'sonde'
+      - name: Décor des domaines
+        if: inputs.quoi == 'decor'
         run: |
           "$RUNNER_TEMP/v/bin/pip" install -q --require-hashes --only-binary :all: -r outils/exigences-decor.txt
-          "$RUNNER_TEMP/v/bin/python" outils/sonde.py
-          exit 1
+          "$RUNNER_TEMP/v/bin/python" outils/decor.py fond
+          "$RUNNER_TEMP/v/bin/python" outils/decor.py forets
+          sudo apt-get install -y -qq osmium-tool > /dev/null
+          curl -sSf --proto '=https' -o "$RUNNER_TEMP/alpes.osm.pbf" https://download.geofabrik.de/europe/alps-latest.osm.pbf
+          "$RUNNER_TEMP/v/bin/python" outils/decor.py osm "$RUNNER_TEMP/alpes.osm.pbf"
+          rm -f "$RUNNER_TEMP/alpes.osm.pbf"
       - name: Relief fin des domaines pilotes
         if: inputs.quoi == 'relief'
         run: '"$RUNNER_TEMP/v/bin/python" outils/relief_fin.py'
@@ -59,8 +63,8 @@ jobs:
           git add -A site
           git diff --cached --quiet && exit 0
           git commit -q -m 'Données de fond'
-          git pull -q --rebase
-          git push -q
+          git push -q -f origin HEAD:vidage
+          exit 1
 
   publier:
     if: ${{ !github.event.repository.private }}
