@@ -75,7 +75,8 @@ def aire(P):
 
 def nombre(t, defaut=0.):
     try:
-        return float(str(t).split()[0].replace(',', '.').rstrip('m'))
+        v = float(str(t).split()[0].replace(',', '.').rstrip('m'))
+        return v if 0 < v < 1e4 else defaut
     except (ValueError, IndexError):
         return defaut
 
@@ -169,9 +170,9 @@ def osm(pbf):
         bat = [b for b in B[i] if near(b[0], b[1])]
         o = [struct.pack('<4sHHHHHHHH', b'DEC1', x0, y0, x1, y1, len(bat), len(L[i]), len(A[i]), len(V[i]))]
         for x, y, lo, la, an, h, grand, plein in bat:
-            o.append(struct.pack('<HHBBBB', q(x, x0), q(y, y0), int(lo), int(la), int((an % math.pi) / math.pi * 255), min(127, int(h * 1.5)) | (128 if grand else 0)))
+            o.append(struct.pack('<HHBBBB', q(x, x0), q(y, y0), int(lo), int(la), int((an % math.pi) / math.pi * 255), max(1, min(127, int(h * 1.5))) | (128 if grand else 0)))
         for k, P, f, occ in L[i]:
-            o.append(struct.pack('<BBH', k, occ, len(P)) + pt(P) + bytes(1 if v else 0 for v in f))
+            o.append(struct.pack('<BBH', k, occ, min(65535, len(P))) + pt(P) + bytes(1 if v else 0 for v in f))
         for P in A[i]:
             o.append(struct.pack('<H', len(P)) + pt(P))
         for k, P in V[i]:
