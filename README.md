@@ -13,7 +13,7 @@ La carte ne remplace ni le bulletin d'avalanche officiel ni l'avis d'un professi
 | Neige vue par satellite | `.github/workflows/satellite.yml` | Deux fois par jour de novembre à mai |
 | Données de fond | `.github/workflows/donnees.yml` | À la main, onglet Actions |
 
-Données de fond : `relief` (10 domaines les plus fréquentés, environ 6,6 m), `ete` (image Sentinel-2), `parcs` (limites exactes), `historique` (jours passés depuis le 1er décembre), `webcams` (demande le secret `WINDY_KEY`).
+Données de fond : `forets` (hauteur des arbres par domaine), `batiments` (bâtiments, remontées, pistes surfaciques, routes et tunnels d'OpenStreetMap), `relief` (10 domaines les plus fréquentés, environ 6,6 m), `ete` (image Sentinel-2), `parcs` (limites exactes), `historique` (jours passés depuis le 1er décembre), `webcams` (demande le secret `WINDY_KEY`).
 
 Neige vue par satellite : `outils/satellite.py` assemble les passages Copernicus des 14 derniers jours et garde, en chaque point, le dernier sans nuage. Le poids d'une observation baisse avec son âge, et tombe si les stations voisines ont mesuré depuis une chute de neige ou une fonte. Demande les secrets `COPERNICUS_CLE` et `COPERNICUS_SECRET`. Le résultat (environ 4 Mo) est rangé sur la branche `satellite`, qui ne garde qu'un enregistrement ; `publier.yml` l'ajoute au site. S'il manque, la carte affiche la neige calculée seule.
 

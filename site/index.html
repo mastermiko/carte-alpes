@@ -7,7 +7,8 @@
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="Carte 3D interactive des Alpes : relief réel, 182 grands domaines skiables avec pistes, remontées, neige par versant, ouverture, risque d'avalanche, parcs nationaux et webcams. On survole un domaine, on descend une piste, on compare et on partage une vue. La neige est calculée chaque jour depuis les stations de mesure et les bulletins. Atlas de ski, plan des pistes 3D, carte de neige.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0d1a26">
+<meta name="theme-color" content="#0a1a30">
+<link rel="preload" href="lib/big-shoulders-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icones/180.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -16,53 +17,77 @@
 <body>
 <main id="scene">
   <div id="vue">
-  <canvas id="gl" aria-label="Carte 3D des Alpes. Flèches : se déplacer, A et E : tourner, R et F : incliner, + et − : zoomer."></canvas>
+  <canvas id="gl" aria-label="Carte 3D des Alpes. Flèches : se déplacer, A et E : tourner, R et F : incliner, + et − : zoomer, H : masquer l'interface."></canvas>
   <div id="noms"></div>
   </div>
+  <div id="voile" aria-hidden="true"></div>
 
-  <aside id="gauche" class="pan" aria-label="Recherche et liste">
-    <h1>Alpes, relief et neige</h1>
-    <p class="date"><span id="date">Neige du jour</span> <button id="hbtn" aria-expanded="false">Historique</button></p>
-    <div id="histo" hidden><label class="vh" for="hr">Date affichée</label><input id="hr" type="range" min="0" max="0" step="1"><p id="hj"></p></div>
-    <p class="date" id="prec"></p>
-    <p class="date" id="hors" hidden></p>
-    <div class="cherche"><label class="vh" for="q">Rechercher</label><input id="q" type="search" placeholder="Domaine, station, sommet, ville, parc" autocomplete="off"><button id="plier" aria-label="Replier ou déplier la liste"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 13l6-6 6 6"/></svg></button></div>
-    <div class="tri"><label class="vh" for="tri">Trier par</label><select id="tri"><option value="km">Kilomètres de pistes</option><option value="h">Neige en haut</option><option value="b">Neige en bas</option><option value="ou">Pistes ouvertes</option><option value="ri">Risque d'avalanche</option><option value="dz">Dénivelé</option><option value="alt">Altitude maximale</option><option value="ar">Étendue</option></select><span id="pays" style="display:contents"></span></div>
+  <header id="titre">
+    <h1>Alpes</h1>
+    <button id="hbtn" aria-expanded="false"><span id="date">Neige du jour</span><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg></button>
+    <div id="histo" class="pan" hidden><label class="vh" for="hr">Date affichée</label><input id="hr" type="range" min="0" max="0" step="1"><p id="hj"></p></div>
+    <p id="hors" hidden></p>
+  </header>
+
+  <button id="boussole" aria-label="Remettre le nord en haut" title="Remettre le nord en haut"><span id="bande" aria-hidden="true"></span></button>
+
+  <div id="actions">
+    <button id="ouvrir" class="pan" aria-expanded="false" aria-controls="gauche"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><span>Chercher</span></button>
+    <button id="calq" class="pan" aria-expanded="false" aria-controls="calques"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/></svg><span>Calques</span></button>
+  </div>
+
+  <div id="bas" class="pan">
+    <div class="seg" role="group" aria-label="Rendu">
+      <button data-mode="0" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19l6.5-11 4 6.5 2.5-3.5L22 19zM8.500 8l-1.800 3.200 1.900 1.200 1.700-1.300"/></svg><span>Naturel</span></button>
+      <button data-mode="1" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.500 4.500L12 7l2.500-2.500M9.500 19.500L12 17l2.500 2.500"/></svg><span>Hauteur de neige</span></button>
+      <button data-mode="2" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18L3 6zM9 20a7 7 0 00-1.600-6.500"/></svg><span>Pentes</span></button>
+      <button data-mode="3" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.200"/><path d="M12 2.500v2.600M12 18.900v2.600M2.500 12h2.600M18.900 12h2.600M5.300 5.300l1.800 1.800M16.900 16.900l1.800 1.800M18.700 5.300l-1.800 1.800M7.100 16.900l-1.800 1.800"/></svg><span>Été</span></button>
+    </div>
+    <div id="jourh"><label for="heure">Lumière</label><output id="hv" for="heure">15 h 24</output><input id="heure" type="range" min="6" max="21" step="0.05" value="15.4"><button id="maint">Heure actuelle</button></div>
+  </div>
+
+  <section id="ruban" aria-label="Choisir un domaine">
+    <div class="tete"><label class="vh" for="tri">Classer les domaines par</label><select id="tri"><option value="h">Neige en haut</option><option value="b">Neige en bas</option><option value="km">Kilomètres de pistes</option><option value="ou">Pistes ouvertes</option><option value="ri">Risque d'avalanche</option><option value="dz">Dénivelé</option><option value="alt">Altitude maximale</option><option value="ar">Étendue</option></select><button id="rg" aria-label="Domaines précédents"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button id="rd" aria-label="Domaines suivants"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
+    <div id="cartes"></div>
+  </section>
+
+  <aside id="gauche" class="pan plie" aria-label="Recherche et liste des domaines">
+    <div class="cherche"><label class="vh" for="q">Rechercher</label><input id="q" type="search" placeholder="Domaine, station, sommet, ville" autocomplete="off"><button id="plier" class="x" aria-label="Fermer la recherche"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 4l12 12M16 4L4 16"/></svg></button></div>
+    <div class="tri"><span id="pays" style="display:contents"></span></div>
     <div id="liste"></div>
+    <p id="prec"></p>
   </aside>
 
   <aside id="fiche" class="pan" hidden aria-live="polite"></aside>
 
-  <div id="info" class="pan"></div>
+  <div id="info"></div>
   <div id="leg" class="pan" hidden></div>
-  <div id="bas" class="pan">
-    <div class="seg" role="group" aria-label="Rendu"><button data-mode="0" aria-pressed="true">Naturel</button><button data-mode="1" aria-pressed="false">Hauteur de neige</button><button data-mode="2" aria-pressed="false">Pentes</button><button data-mode="3" aria-pressed="false">Été</button></div>
-    <label class="gl">Soleil <input id="heure" type="range" min="7.9" max="16.9" step="0.05" value="10.6"><output id="hv">10 h 36</output></label>
-    <label class="gl">Relief <input id="exag" type="range" min="1" max="3" step="0.1" value="1.5" style="width:90px"><output id="ev">× 1,5</output></label>
-  </div>
 
-  <div id="outils">
-    <button class="pan" id="calq" aria-label="Calques" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/></svg></button>
-    <button class="pan" id="ici" aria-label="Ma position" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/><circle cx="12" cy="12" r="2" style="fill:currentColor;stroke:none"/></svg></button>
-    <button class="pan" id="nord" aria-label="Remettre le nord en haut"><svg viewBox="0 0 24 24" id="aig"><path d="M12 3l4 9H8z" style="fill:#c62b22;stroke:#c62b22"/><path d="M12 21l-4-9h8z"/></svg></button>
-    <button class="pan" id="incl" aria-label="Basculer vue inclinée ou verticale"><svg viewBox="0 0 24 24"><path d="M3 17l5-10h8l5 10zM12 7v10M5.5 12h13"/></svg></button>
-    <button class="pan" id="plus" aria-label="Zoomer"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
-    <button class="pan" id="moins" aria-label="Dézoomer"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
-    <button class="pan" id="tout" aria-label="Voir toutes les Alpes"><svg viewBox="0 0 24 24"><path d="M2 19l6-10 4 6 3-4 7 8z"/></svg></button>
-    <button class="pan" id="pleinecran" aria-label="Plein écran"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <div id="outils" class="pan">
+    <button id="ici" aria-label="Ma position" title="Ma position" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/><circle cx="12" cy="12" r="2" style="fill:currentColor;stroke:none"/></svg></button>
+    <button id="incl" aria-label="Basculer vue inclinée ou verticale" title="Vue inclinée ou verticale"><svg viewBox="0 0 24 24"><path d="M3 17l5-10h8l5 10zM12 7v10M5.5 12h13"/></svg></button>
+    <button id="plus" aria-label="Zoomer" title="Zoomer"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button id="moins" aria-label="Dézoomer" title="Dézoomer"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    <button id="tout" aria-label="Voir toutes les Alpes" title="Toutes les Alpes"><svg viewBox="0 0 24 24"><path d="M2 19l6-10 4 6 3-4 7 8z"/></svg></button>
+    <button id="pleinecran" aria-label="Plein écran" title="Plein écran"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button id="oeil" aria-label="Masquer l'interface" title="Masquer l'interface (H)" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 12s3.600-6.500 10-6.500S22 12 22 12s-3.600 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="2.800"/></svg></button>
   </div>
   <div id="calques" class="pan" hidden></div>
   <div id="bulle" class="pan" hidden></div>
   <div id="plateau" class="pan" hidden></div>
   <div id="posi" class="pan" hidden role="status"></div>
   <section id="tableau" class="pan" hidden aria-label="Comparatif de domaines"></section>
-  <div id="descente" class="pan" hidden role="group" aria-label="Descente"></div>
+  <div id="descente" hidden role="group" aria-label="Descente"></div>
 </main>
 
-<div id="charge"><p>Alpes, relief et neige</p><div class="j"><i id="jauge"></i></div><p id="etat">Chargement du relief…</p></div>
+<div id="charge"><p class="nom">Alpes</p><svg id="crete" viewBox="0 0 1200 160" preserveAspectRatio="none" aria-hidden="true"><path class="fond" d="M0 89.3L8.1 91.8L16.1 98.2L24.2 102.4L32.2 81.8L40.3 75.3L48.3 72.3L56.4 70.8L64.4 63.6L72.5 53.5L80.5 50.9L88.6 44.1L96.6 34.3L104.7 39.1L112.8 50.6L120.8 61.9L128.9 50.7L136.9 52.3L145 46.9L153 26L161.1 10.3L169.1 34.1L177.2 30.1L185.2 42.1L193.3 46.9L201.3 41.2L209.4 26.4L217.4 43.2L225.5 41.1L233.6 46.3L241.6 41.9L249.7 22.4L257.7 21.6L265.8 29.5L273.8 17L281.9 19.1L289.9 30.7L298 35.3L306 28.5L314.1 49.2L322.1 59.4L330.2 56.8L338.3 48.2L346.3 53.2L354.4 55.9L362.4 65.1L370.5 65.5L378.5 62.8L386.6 58.3L394.6 60.3L402.7 49L410.7 55.5L418.8 56.5L426.8 63.5L434.9 64.9L443 59.9L451 61.7L459.1 61.9L467.1 64.8L475.2 56.3L483.2 57.1L491.3 55.9L499.3 47.7L507.4 50.6L515.4 35.6L523.5 39.3L531.5 57.2L539.6 55.6L547.7 56.9L555.7 56.3L563.8 54.6L571.8 59.1L579.9 53.2L587.9 39.7L596 41.6L604 44.5L612.1 45.6L620.1 51.7L628.2 44.5L636.2 48.8L644.3 53.5L652.3 52.7L660.4 52.5L668.5 55.4L676.5 59.9L684.6 66.9L692.6 75.8L700.7 75.1L708.7 70.5L716.8 55.7L724.8 53.9L732.9 53L740.9 56.2L749 56.7L757 61.4L765.1 61.1L773.2 57.4L781.2 54.7L789.3 52.9L797.3 56.4L805.4 47.4L813.4 57.2L821.5 68.3L829.5 61L837.6 52L845.6 44.6L853.7 50.7L861.7 64.2L869.8 60.1L877.9 64.1L885.9 67.9L894 73.2L902 71.7L910.1 60.8L918.1 57.2L926.2 66.4L934.2 69.3L942.3 75.5L950.3 70.3L958.4 72.9L966.4 72.9L974.5 73.5L982.6 76.4L990.6 80.7L998.7 81.4L1006.7 86.7L1014.8 84.4L1022.8 87.6L1030.9 90.5L1038.9 88.3L1047 86.3L1055 83.4L1063.1 83L1071.1 86.8L1079.2 86.5L1087.2 90.8L1095.3 94.3L1103.4 92.9L1111.4 95.1L1119.5 95.8L1127.5 90.8L1135.6 94.3L1143.6 99.7L1151.7 109.4L1159.7 100.3L1167.8 103.2L1175.8 106.4L1183.9 102.4L1191.9 99.1L1200 101.1"/><path id="jauge" pathLength="100" d="M0 89.3L8.1 91.8L16.1 98.2L24.2 102.4L32.2 81.8L40.3 75.3L48.3 72.3L56.4 70.8L64.4 63.6L72.5 53.5L80.5 50.9L88.6 44.1L96.6 34.3L104.7 39.1L112.8 50.6L120.8 61.9L128.9 50.7L136.9 52.3L145 46.9L153 26L161.1 10.3L169.1 34.1L177.2 30.1L185.2 42.1L193.3 46.9L201.3 41.2L209.4 26.4L217.4 43.2L225.5 41.1L233.6 46.3L241.6 41.9L249.7 22.4L257.7 21.6L265.8 29.5L273.8 17L281.9 19.1L289.9 30.7L298 35.3L306 28.5L314.1 49.2L322.1 59.4L330.2 56.8L338.3 48.2L346.3 53.2L354.4 55.9L362.4 65.1L370.5 65.5L378.5 62.8L386.6 58.3L394.6 60.3L402.7 49L410.7 55.5L418.8 56.5L426.8 63.5L434.9 64.9L443 59.9L451 61.7L459.1 61.9L467.1 64.8L475.2 56.3L483.2 57.1L491.3 55.9L499.3 47.7L507.4 50.6L515.4 35.6L523.5 39.3L531.5 57.2L539.6 55.6L547.7 56.9L555.7 56.3L563.8 54.6L571.8 59.1L579.9 53.2L587.9 39.7L596 41.6L604 44.5L612.1 45.6L620.1 51.7L628.2 44.5L636.2 48.8L644.3 53.5L652.3 52.7L660.4 52.5L668.5 55.4L676.5 59.9L684.6 66.9L692.6 75.8L700.7 75.1L708.7 70.5L716.8 55.7L724.8 53.9L732.9 53L740.9 56.2L749 56.7L757 61.4L765.1 61.1L773.2 57.4L781.2 54.7L789.3 52.9L797.3 56.4L805.4 47.4L813.4 57.2L821.5 68.3L829.5 61L837.6 52L845.6 44.6L853.7 50.7L861.7 64.2L869.8 60.1L877.9 64.1L885.9 67.9L894 73.2L902 71.7L910.1 60.8L918.1 57.2L926.2 66.4L934.2 69.3L942.3 75.5L950.3 70.3L958.4 72.9L966.4 72.9L974.5 73.5L982.6 76.4L990.6 80.7L998.7 81.4L1006.7 86.7L1014.8 84.4L1022.8 87.6L1030.9 90.5L1038.9 88.3L1047 86.3L1055 83.4L1063.1 83L1071.1 86.8L1079.2 86.5L1087.2 90.8L1095.3 94.3L1103.4 92.9L1111.4 95.1L1119.5 95.8L1127.5 90.8L1135.6 94.3L1143.6 99.7L1151.7 109.4L1159.7 100.3L1167.8 103.2L1175.8 106.4L1183.9 102.4L1191.9 99.1L1200 101.1"/></svg><p id="etat">Chargement du relief</p></div>
 
 <script src="lib/three.min.js"></script>
 <script src="js/moteur.js"></script>
+<script src="js/rendu.js"></script>
+<script src="js/decor.js"></script>
+<script src="js/tunnels.js"></script>
+<script src="js/descente.js"></script>
 <script src="js/jour.js"></script>
 <script src="js/horsligne.js"></script>
 <script src="js/position.js"></script>
