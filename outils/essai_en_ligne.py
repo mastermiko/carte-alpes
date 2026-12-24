@@ -60,6 +60,11 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as profil:
     c, err, echecs = m.launch_persistent_context(profil, **opt, **pos), [], []
     p, t = ouvrir(c, URL + '#paradiski', err)
     print(f'{MOTEUR} : ouverture en {t} s, dalles manquantes {rendu(p)}')
+    try:
+        attendre(p, 'MU.uVueOn.value > 0', 60)
+        print('  étendue vue par satellite :', p.evaluate("[document.querySelector('#prec').textContent.split('. ').pop(), M.vueA(16384, 8000)]"))
+    except Exception:
+        echecs.append('étendue vue par satellite')
     p.evaluate("document.querySelector('#hl')?.click()")
     try:
         attendre(p, 'HL.liste.length > 0 && HL.cours === null', 120)
