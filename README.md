@@ -20,6 +20,8 @@ Chaque production vérifie son résultat et ne modifie rien en cas de donnée in
 
 - Aucun secret dans le code ni dans les pages.
 - La page ne charge que ses propres fichiers. Exception : l'image d'une webcam Windy, après un clic.
+- La position du visiteur, demandée seulement après un clic, reste dans la page : ni envoi, ni enregistrement, ni trace dans l'adresse.
+- Le mode hors ligne (`site/sw.js`, `site/js/horsligne.js`) ne garde que des fichiers du site, à la demande du visiteur.
 - Les données reçues sont filtrées, bornées et échappées avant affichage.
 - Les scripts ne contactent qu'une liste fermée d'hôtes, en HTTPS.
 - Les actions GitHub et les bibliothèques sont figées par empreinte, avec des droits minimaux.

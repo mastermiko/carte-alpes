@@ -1,0 +1,16 @@
+{
+  "name": "Alpes, relief et neige",
+  "short_name": "Alpes neige",
+  "description": "Carte 3D des Alpes : domaines skiables, neige du jour, position et mode hors ligne.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#a9c0d2",
+  "theme_color": "#0d1a26",
+  "icons": [
+    { "src": "icones/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icones/512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icones/512-plein.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

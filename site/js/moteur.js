@@ -156,6 +156,7 @@ M.relief0 = function (idx, prog) {
   return new Promise((ok, ko) => { M.pret = ok; M.echec = ko; demander(fichiers.get('base'), 1e9); pompe(); });
 };
 M.reliefPlus = function (idx) { for (const [f, L] of idx) { const F = { f, L, etat: 0 }; fichiers.set(f, F); for (const t of L) tuiles.set(cle(t[0], t[1], t[2]), { z: t[0], x: t[1], y: t[2], F, etat: 0, vu: 0 }); } M.dirty = true; };
+M.relancer = function () { for (const F of fichiers.values()) if (F.etat === 3 && F.essais > 3) { F.etat = 0; F.essais = 0; } M.force = 1; M.dirty = true; }; // réseau revenu : dalles manquantes redemandées
 // Octets rangés dans un PNG (blocs non compressés, une ligne = 1 octet de filtre + 4096 octets)
 M.dePng = function (buf) {
   const u = new Uint8Array(buf); if (u[0] !== 137) return buf; const dv = new DataView(buf), W = dv.getUint32(16), H = dv.getUint32(20), raw = new Uint8Array(H * (W + 1)); let p = 43, o = 0, fin = 0;

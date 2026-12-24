@@ -3,11 +3,14 @@
 <head>
 <meta charset="utf-8">
 <title>Alpes, relief et neige</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; frame-src https://webcams.windy.com; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-src https://webcams.windy.com; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="Carte 3D interactive des Alpes : relief réel, 182 grands domaines skiables avec pistes, remontées, neige par versant, ouverture, risque d'avalanche, parcs nationaux et webcams. On survole un domaine, on descend une piste, on compare et on partage une vue. La neige est calculée chaque jour depuis les stations de mesure et les bulletins. Atlas de ski, plan des pistes 3D, carte de neige.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0d1a26">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icones/180.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -22,6 +25,7 @@
     <p class="date"><span id="date">Neige du jour</span> <button id="hbtn" aria-expanded="false">Historique</button></p>
     <div id="histo" hidden><label class="vh" for="hr">Date affichée</label><input id="hr" type="range" min="0" max="0" step="1"><p id="hj"></p></div>
     <p class="date" id="prec"></p>
+    <p class="date" id="hors" hidden></p>
     <div class="cherche"><label class="vh" for="q">Rechercher</label><input id="q" type="search" placeholder="Domaine, station, sommet, ville, parc" autocomplete="off"><button id="plier" aria-label="Replier ou déplier la liste"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 13l6-6 6 6"/></svg></button></div>
     <div class="tri"><label class="vh" for="tri">Trier par</label><select id="tri"><option value="km">Kilomètres de pistes</option><option value="h">Neige en haut</option><option value="b">Neige en bas</option><option value="ou">Pistes ouvertes</option><option value="ri">Risque d'avalanche</option><option value="dz">Dénivelé</option><option value="alt">Altitude maximale</option><option value="ar">Étendue</option></select><span id="pays" style="display:contents"></span></div>
     <div id="liste"></div>
@@ -39,6 +43,7 @@
 
   <div id="outils">
     <button class="pan" id="calq" aria-label="Calques" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/></svg></button>
+    <button class="pan" id="ici" aria-label="Ma position" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/><circle cx="12" cy="12" r="2" style="fill:currentColor;stroke:none"/></svg></button>
     <button class="pan" id="nord" aria-label="Remettre le nord en haut"><svg viewBox="0 0 24 24" id="aig"><path d="M12 3l4 9H8z" style="fill:#c62b22;stroke:#c62b22"/><path d="M12 21l-4-9h8z"/></svg></button>
     <button class="pan" id="incl" aria-label="Basculer vue inclinée ou verticale"><svg viewBox="0 0 24 24"><path d="M3 17l5-10h8l5 10zM12 7v10M5.5 12h13"/></svg></button>
     <button class="pan" id="plus" aria-label="Zoomer"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -49,6 +54,7 @@
   <div id="calques" class="pan" hidden></div>
   <div id="bulle" class="pan" hidden></div>
   <div id="plateau" class="pan" hidden></div>
+  <div id="posi" class="pan" hidden role="status"></div>
   <section id="tableau" class="pan" hidden aria-label="Comparatif de domaines"></section>
   <div id="descente" class="pan" hidden role="group" aria-label="Descente"></div>
 </main>
@@ -58,6 +64,8 @@
 <script src="lib/three.min.js"></script>
 <script src="js/moteur.js"></script>
 <script src="js/jour.js"></script>
+<script src="js/horsligne.js"></script>
+<script src="js/position.js"></script>
 <script src="js/interface.js"></script>
 </body>
 </html>
