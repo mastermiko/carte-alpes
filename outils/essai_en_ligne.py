@@ -66,6 +66,10 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as profil:
     except Exception:
         if URL.startswith('https:'):  # l'image du jour n'est ajoutée qu'à la publication
             echecs.append('étendue vue par satellite')
+    n = p.evaluate("""(()=>{const gl=M.R.getContext(),S=[gl.SAMPLER_2D,gl.SAMPLER_3D,gl.INT_SAMPLER_2D];let x=0;for(const q of M.R.info.programs){const g=q.program,s=gl.getShaderSource(q.fragmentShader);let k=0;for(let i=0;i<gl.getProgramParameter(g,gl.ACTIVE_UNIFORMS);i++){const u=gl.getActiveUniform(g,i);if(S.includes(u.type)&&s.split(new RegExp('\\\\b'+u.name+'\\\\b')).length>2)k+=u.size}x=Math.max(x,k)}return x})()""")
+    print('  images lues par un programme :', n, 'sur 16')
+    if n > 16:  # limite des iPhone et de nombreux ordinateurs ; le navigateur d'essai en accepte plus
+        echecs.append('trop d\'images par programme')
     try:  # décor réel, puis descente de la piste qui passe dans la montagne
         p.evaluate("(()=>{Object.assign(M.goal,{x:wx(5236),z:wz(10541),d:2.2,p:22,az:330});M.fly=null;M.apres=null})()")
         rendu(p, 40)

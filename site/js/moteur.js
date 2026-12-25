@@ -39,7 +39,7 @@ function uniforms() {
   v('uHor', new THREE.Vector3(.8, .86, .92)); v('uShad', tex1(255)); v('uAO', tex1(255)); v('uFor', tex1(0)); v('uGla', tex1(0)); v('uMask', tex1(0));
   const s0 = new THREE.Data3DTexture(new Uint8Array(4), 1, 1, 1); s0.needsUpdate = true;
   v('uSnow', s0); v('uMode', 0); v('uNeige', 1); v('uParc', 1); v('uDomA', 1); v('uSel', -1); v('uFog', 1000); v('uRes', new THREE.Vector2(1, 1)); v('uT', 0); v('uCamD', 600); v('uEte', 0); v('uSat', tex1(0)); v('uSatR', new THREE.Vector4(0, 0, 1, 1)); v('uSatOk', 0); v('uSatG', tex1(0)); v('uSatGOk', 0); v('uVue', tex1(0)); v('uVueC', tex1(0)); v('uVueOn', 0);
-  v('uFoc', new THREE.Vector2()); v('uOr', new THREE.Vector2(OX, OY)); v('uDec', new THREE.Vector2()); v('uFd', tex1(0)); v('uFdR', new THREE.Vector4(0, 0, 1, 1)); v('uFdOn', 0); v('uPf', tex1(0)); v('uPfR', new THREE.Vector4(0, 0, 1, 1)); v('uPfOn', 0); v('uPost', 0); v('uNuit', 0); v('uZen', new THREE.Vector3(.1, .26, .55)); v('uHaut', 1); v('uDip', 0); v('uNu', 1); v('uAlt', tex1(0)); v('uBr', bruit()); v('uAle', hasard());
+  v('uFoc', new THREE.Vector2()); v('uOr', new THREE.Vector2(OX, OY)); v('uDec', new THREE.Vector2()); v('uFd', tex1(0)); v('uFdR', new THREE.Vector4(0, 0, 1, 1)); v('uFdOn', 0); v('uPf', tex1(0)); v('uPfR', new THREE.Vector4(0, 0, 1, 1)); v('uPfOn', 0); v('uPost', 0); v('uNuit', 0); v('uZen', new THREE.Vector3(.1, .26, .55)); v('uHaut', 1); v('uDip', 0); v('uNu', 1); v('uAlt', tex1(0)); v('uBr', bruit());
   v('uScan', new THREE.Vector4(0, 0, 0, 0)); v('uZone', tex1(255)); v('uZoneR', new THREE.Vector4(0, 0, 1, 1)); v('uZoneOn', 0); v('uPis', tex1(0)); v('uPisR', new THREE.Vector4(0, 0, 1, 1)); v('uPisOn', 0); v('uTn', 0); v('uSous', 0); v('uGp', new THREE.Vector4()); v('uGd', new THREE.Vector4(1, 0, 1, 0)); v('uGt', 0); v('uTs', Array.from({ length: 10 }, () => new THREE.Vector4())); v('uTl', new THREE.Vector2());
 }
 const COURBE = 'float courbe(vec2 p){ vec2 d=p-uFoc; float r=min(dot(d,d),3.6e7); return r/(6371.+sqrt(40589641.-r)); }'; // rotondité de la Terre autour du point regardé
@@ -79,9 +79,9 @@ function grille() {
 }
 const FRAG = `
 uniform sampler2D uN,uShad,uAO,uFor,uGla,uMask; uniform sampler3D uSnow; uniform sampler2D uSat,uSatG,uVue,uVueC; uniform float uVueOn; uniform vec4 uSatR; uniform float uEte,uSatOk,uSatGOk,uMode,uNeige,uParc,uLv,uZoneOn,uPisOn; uniform sampler2D uZone,uPis; uniform vec4 uZoneR,uPisR,uScan;
-uniform float uTn; uniform vec2 uTl; uniform vec4 uTs[10]; in vec2 vT,vP,vL; in vec3 vW; in float vA; out vec4 o; uniform sampler2D uFd,uPf,uBr,uAle; uniform vec4 uFdR,uPfR; uniform float uFdOn,uPfOn; uniform vec2 uDec;
+uniform float uTn; uniform vec2 uTl; uniform vec4 uTs[10]; in vec2 vT,vP,vL; in vec3 vW; in float vA; out vec4 o; uniform sampler2D uFd,uPf,uBr; uniform vec4 uFdR,uPfR; uniform float uFdOn,uPfOn; uniform vec2 uDec;
 float hs(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
-float ns(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return textureLod(uAle,(i+f+.5)/256.,0.).r; } // valeurs au hasard lues dans une image : bien moins de calcul
+float ns(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return textureLod(uBr,(i+f+.5)/256.,0.).g; } // valeurs au hasard lues dans une image : bien moins de calcul
 float fb(vec2 p){ return ns(p)*.5+ns(p*2.03+7.1)*.3+ns(p*4.1+3.7)*.2; }
 float foretN(float f){ return smoothstep(.3,.7,f); }
 vec3 rampe(float d){ // hauteur de neige en cm

@@ -7,18 +7,18 @@ M.courbe = function (x, z) { const a = x - M.foc.x, b = z - M.foc.z, r = Math.mi
 // ───────────────────────── bruit répétable, une seule texture pour les nuages, la neige et les voiles
 function bruit(N = 256) {
   const D = new Uint8Array(N * N * 4); let g = 7; const alea = () => (g = (g * 16807) % 2147483647) / 2147483647;
-  for (let c = 0; c < 4; c++) {
+  for (const c of [0, 2, 3]) {
     const O = []; for (let p = 4; p <= 64; p *= 2) { const T = new Float32Array(p * p); for (let i = 0; i < T.length; i++) T[i] = alea(); O.push([p, T]); }
     const V = new Float32Array(N * N); let mn = 9, mx = -9;
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      let s = 0, a = .5; for (const [p, T] of O) { const u = x / N * p, v = y / N * p, i = u | 0, j = v | 0; let f = u - i, h = v - j; f = f * f * (3 - 2 * f); h = h * h * (3 - 2 * h); const A = T[j * p + i], B = T[j * p + (i + 1) % p], C = T[((j + 1) % p) * p + i], E = T[((j + 1) % p) * p + (i + 1) % p]; let n = (A + (B - A) * f) * (1 - h) + (C + (E - C) * f) * h; if (c === 1) n = 1 - Math.abs(n * 2 - 1); s += n * a; a *= .52; }
+      let s = 0, a = .5; for (const [p, T] of O) { const u = x / N * p, v = y / N * p, i = u | 0, j = v | 0; let f = u - i, h = v - j; f = f * f * (3 - 2 * f); h = h * h * (3 - 2 * h); const A = T[j * p + i], B = T[j * p + (i + 1) % p], C = T[((j + 1) % p) * p + i], E = T[((j + 1) % p) * p + (i + 1) % p]; let n = (A + (B - A) * f) * (1 - h) + (C + (E - C) * f) * h; s += n * a; a *= .52; }
       V[y * N + x] = s; if (s < mn) mn = s; if (s > mx) mx = s;
     }
     for (let i = 0; i < V.length; i++) D[i * 4 + c] = (V[i] - mn) / (mx - mn) * 255;
   }
+  g = 91; for (let i = 1; i < D.length; i += 4) D[i] = alea() * 255.99; // canal vert : valeurs au hasard, lues point par point par ns() ; pas d'image à part, un téléphone n'en accepte que 16 par programme
   const t = new THREE.DataTexture(D, N, N, THREE.RGBAFormat, THREE.UnsignedByteType); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = MOBILE ? 2 : 4; t.needsUpdate = true; return t;
 }
-function hasard(N = 256) { const D = new Uint8Array(N * N); let g = 91; for (let i = 0; i < D.length; i++) D[i] = (g = g * 16807 % 2147483647) / 2147483647 * 255.99; const t = new THREE.DataTexture(D, N, N, THREE.RedFormat, THREE.UnsignedByteType); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
 // altitude grossière de toute la zone (R8, pas de 16 m), pour savoir où les nuages touchent le relief
 M.altitudes = function () {
   const A = new Uint8Array(2048 * 1280); for (let j = 0; j < 1280; j++) for (let i = 0; i < 2048; i++) A[j * 2048 + i] = clamp(g8[j * 2049 + i] / 64, 0, 255);
