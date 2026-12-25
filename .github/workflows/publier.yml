@@ -14,8 +14,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  essai:
+    # barrage : un changement du site n'est mis en ligne que si l'essai passe sur les trois moteurs.
+    # Les mises à jour de données (neige, satellite) appellent ce flux autrement et n'attendent pas l'essai.
+    if: github.event_name == 'push'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/essai-en-ligne.yml
+    with:
+      avant: true
   publier:
-    if: ${{ !github.event.repository.private }}
+    needs: essai
+    if: ${{ !cancelled() && !github.event.repository.private && (needs.essai.result == 'success' || needs.essai.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

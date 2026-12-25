@@ -196,7 +196,7 @@ function recu({ target: w, data: d }) {
   }
   const F = parId[d.id]; w.libre = true; enCours--;
   if (d.error) { F.essais = (F.essais || 0) + 1; F.etat = F.essais < 4 ? 0 : 3; if (F.f === 'base') { if (F.essais < 4) demander(F, 1e9); else M.echec(new Error(d.error)); } }
-  else { F.etat = 3; if (F.f === 'base') { fini8(); M.pret(); } if (F.f.startsWith('z9')) z9n++; if (z9n === z9t && z9t) fini9(); }
+  else { F.etat = 3; F.essais = 0; if (F.f === 'base') { fini8(); M.pret(); } if (F.f.startsWith('z9')) z9n++; if (z9n === z9t && z9t) fini9(); }
   pompe(); M.force = 1; M.dirty = true;
 }
 function gpu(t) {
@@ -234,6 +234,14 @@ M.sol = function (px, py) { // meilleure altitude chargée
     if (t && t.h) { const u = clamp((px / s - x) * 256, 0, 255.99), v = clamp((py / s - y) * 256, 0, 255.99), i = u | 0, j = v | 0, a = u - i, b = v - j, o = j * 257 + i, h = t.h; return (h[o] * (1 - a) + h[o + 1] * a) * (1 - b) + (h[o + 257] * (1 - a) + h[o + 258] * a) * b; }
   }
   return M.solG(px, py);
+};
+
+// altitude de la surface réellement dessinée : même dalle, même grille et mêmes triangles que le maillage affiché. Le skieur s'y pose.
+let derV = null; M.solVu = function (px, py) {
+  const ici = q => q && px >= q.X && py >= q.Y && px < q.X + q.s && py < q.Y + q.s; let v = derV && derV[0] === M.frame && ici(derV[1]) ? derV[1] : null; if (!v) { for (const q of vis) if (ici(q)) { v = q; break; } derV = [M.frame, v]; } if (!v || !v.t.h) return M.sol(px, py);
+  const t = v.t, h = t.h, k = 2 ** (v.z - t.z), a = (px - v.X) / v.s * G, b = (py - v.Y) / v.s * G, i = Math.min(G - 1, a | 0), j = Math.min(G - 1, b | 0), x = a - i, y = b - j;
+  const H = (i, j) => { const u = clamp((v.x / k - t.x + i / G / k) * 256, 0, 255.999), w = clamp((v.y / k - t.y + j / G / k) * 256, 0, 255.999), p = u | 0, q = w | 0, e = u - p, f = w - q, o = q * 257 + p; return (h[o] * (1 - e) + h[o + 1] * e) * (1 - f) + (h[o + 257] * (1 - e) + h[o + 258] * e) * f; };
+  const A = H(i, j), B = H(i + 1, j), C = H(i, j + 1), D = H(i + 1, j + 1); return (i + j) & 1 ? x + y < 1 ? A + (B - A) * x + (C - A) * y : D + (C - D) * (1 - x) + (B - D) * (1 - y) : y > x ? A + (C - A) * y + (D - C) * x : A + (B - A) * x + (D - B) * y;
 };
 
 // ───────────────────────── passes ombre + ciel visible
@@ -288,7 +296,7 @@ const vis = [], vis14 = [], pool = []; const fr = new THREE.Frustum(), mPV = new
 function selection() {
   const c = M.cam.position, K = (MOBILE ? 1.7 : 2.35) * (M.h / 900 * .5 + .5) * (M.qual || 1); vis.length = 0;
   mPV.multiplyMatrices(M.cam.projectionMatrix, M.cam.matrixWorldInverse); fr.setFromProjectionMatrix(mPV);
-  const veut = [], zm = M.desc || M.cur.d < 3.2 ? 16 : 14; vis14.length = 0;
+  let pres = 0; const veut = [], zm = M.desc || M.cur.d < 3.2 ? 16 : 14; vis14.length = 0;
   const rec = (z, x, y, anc) => { // anc : ancêtre (ou soi) porteur de données
     const s = 256 * 2 ** (12 - z), X = x * s, Y = y * s; if (X >= PXW || Y >= PXH - 1480) return;
     const t = tuiles.get(cle(z, x, y)); if (t && t.etat) { t.vu = M.frame; anc = t; }
@@ -296,16 +304,14 @@ function selection() {
     const cb = M.courbe(wx(X + s / 2), wz(Y + s / 2)); bx.min.set(wx(X), anc.lo * U.uEx.value - .02 - cb * 1.25 - s * s * 5e-8, wz(Y)); bx.max.set(wx(X + s), anc.hi * U.uEx.value - cb * .75 + s * s * 5e-8, wz(Y + s)); if (!fr.intersectsBox(bx)) return;
     const d = bx.distanceToPoint(c), w = s * S; if (z === 14) vis14.push({ z, x, y, s, X, Y, t: anc, d });
     if (z < 14 ? d < w * K : z < zm && d < w * .55) {
-      {
-        let ok = true, une = false;
-        for (let k = 0; k < 4; k++) { const e = tuiles.get(cle(z + 1, 2 * x + (k & 1), 2 * y + (k >> 1))); if (e) { une = true; if (!e.etat) { ok = false; veut.push([e.F, w / (d + .05 * w)]); } } }
-        if (ok || !une || z > 11) { if (une || z > 11 || d < w * K * .55) { for (let k = 0; k < 4; k++) rec(z + 1, 2 * x + (k & 1), 2 * y + (k >> 1), anc); return; } }
-      }
+      let une = false;
+      for (let k = 0; k < 4; k++) { const e = tuiles.get(cle(z + 1, 2 * x + (k & 1), 2 * y + (k >> 1))); if (e) { une = true; if (!e.etat) { if (e.F.etat === 3 && !(e.F.essais > 3)) e.F.etat = 0; veut.push([e.F, w / (d + .05 * w)]); if (d < 1.2) pres++; } } }
+      if (une || z > 11 || d < w * K * .55) { for (let k = 0; k < 4; k++) rec(z + 1, 2 * x + (k & 1), 2 * y + (k >> 1), anc); return; } // une dalle pas encore arrivée garde les données de son ancêtre, sans retenir les autres
     }
     vis.push({ z, x, y, s, X, Y, t: anc, d });
   };
   for (let y = 0; y < 3; y++) for (let x = 0; x < 4; x++) rec(7, x, y, null);
-  for (const F of attente) F.prio = -1; for (const [F, p] of veut) demander(F, p); if (veut.length) pompe(); M.manque = veut.length;
+  for (const F of attente) F.prio = -1; for (const [F, p] of veut) demander(F, p); if (veut.length) pompe(); M.manque = veut.length; M.manqueP = pres;
   vis.sort((a, b) => a.d - b.d);
   while (pool.length < vis.length) {
     const m = new THREE.Mesh(geo, matT); m.frustumCulled = false; m.matrixAutoUpdate = false;
@@ -530,8 +536,8 @@ function cinematique(dt) {
 
 // ───────────────────────── boucle
 M.frame = 0; let tP = 0, moy = 16, tAj = 0, tDes = 0, lentes = 0; M.palier = 0;
-M.dessiner = function (dt) {
-  M.frame++; U.uEx.value = M.relief / 1000; M.desc ? embarquer(dt) : placer(M.cur); selection(); const pr = lignesVis(); M.tunnel(); M.damage(); M.damageFin(); M.vieDecor = M.decor(dt); M.arbres(); M.rendre(); M.surImage && M.surImage(); return pr;
+M.dessiner = function (dt) { // en descente : si le relief s'affine à cette image, la caméra est replacée au-dessus
+  M.frame++; U.uEx.value = M.relief / 1000; M.desc ? embarquer(dt) : placer(M.cur); selection(); derV = null; if (M.desc) { const p = M.cam.position; if (p.y < M.solVu(pxx(p.x), pxy(p.z)) * U.uEx.value + .0012) { embarquer(0); selection(); derV = null; } skieurMaj(M.desc); } const pr = lignesVis(); M.tunnel(); M.damage(); M.damageFin(); M.vieDecor = M.decor(dt); M.arbres(); M.rendre(); M.surImage && M.surImage(); return pr;
 };
 M.boucle = function (t) {
   if (!M.arret) requestAnimationFrame(M.boucle); const dt = Math.min(.1, (t - tP) / 1000 || .016); tP = t; const z = M.avancer();

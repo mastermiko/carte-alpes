@@ -8,7 +8,8 @@ La carte ne remplace ni le bulletin d'avalanche officiel ni l'avis d'un professi
 
 | Tâche | Fichier | Déclenchement |
 | --- | --- | --- |
-| Publication | `.github/workflows/publier.yml` | À chaque modification de `site/` |
+| Publication | `.github/workflows/publier.yml` | À chaque modification de `site/`, seulement si l'essai réussit |
+| Essai | `.github/workflows/essai-en-ligne.yml` | Avant chaque publication, ou à la main |
 | Neige du jour | `.github/workflows/neige.yml` | Quatre fois par jour de novembre à mai, chaque lundi le reste de l'année |
 | Neige vue par satellite | `.github/workflows/satellite.yml` | Deux fois par jour de novembre à mai |
 | Données de fond | `.github/workflows/donnees.yml` | À la main, onglet Actions |
@@ -19,7 +20,9 @@ Neige vue par satellite : `outils/satellite.py` assemble les passages Copernicus
 
 Chaque production vérifie son résultat et ne modifie rien en cas de donnée incomplète.
 
-Contrôles à la main : `essai-en-ligne.yml` ouvre le site publié dans Chromium, Firefox et WebKit, avec et sans réseau.
+Essai : la carte est ouverte dans Chromium, Firefox et WebKit, au format téléphone puis ordinateur. Il vérifie que le relief est réellement dessiné, que chaque programme graphique lit 16 images au plus (limite des iPhone), que le skieur touche le sol dans huit stations, puis le tunnel, le mode hors ligne et la position. Un échec bloque la mise en ligne. Les mises à jour de données (neige, satellite) ne passent pas par cet essai.
+
+Historique des versions : `VERSIONS.md`.
 
 ## Sécurité
 

@@ -1,4 +1,5 @@
-"""Essai du site publié dans un vrai moteur : ouverture, enregistrement d'un domaine, réouverture sans réseau, position simulée."""
+"""Essai du site dans un vrai moteur, avant ou après publication : ouverture sur téléphone et sur ordinateur, relief réellement dessiné,
+descentes dans plusieurs stations, tunnel, enregistrement d'un domaine, réouverture sans réseau, position simulée."""
 import os, sys, tempfile, time
 from playwright.sync_api import sync_playwright
 
@@ -46,6 +47,57 @@ def rendu(p, n=30):
     return p.evaluate('M.manque')
 
 
+def graphisme(p):
+    """Programmes graphiques valides, et 16 images au plus par programme : limite des iPhone, que le navigateur d'essai dépasse."""
+    return p.evaluate("""(()=>{const gl=M.R.getContext(),S=[gl.SAMPLER_2D,gl.SAMPLER_3D,gl.INT_SAMPLER_2D];let x=0,ko=0;for(const q of M.R.info.programs){const g=q.program,s=gl.getShaderSource(q.fragmentShader);if(!gl.getProgramParameter(g,gl.LINK_STATUS))ko++;
+      let k=0;for(let i=0;i<gl.getProgramParameter(g,gl.ACTIVE_UNIFORMS);i++){const u=gl.getActiveUniform(g,i);if(S.includes(u.type)&&s.split(new RegExp('\\\\b'+u.name+'\\\\b')).length>2)k+=u.size}x=Math.max(x,k)}return {programmes:M.R.info.programs.length,ko,images:x,erreur:gl.getError()}})()""")
+
+
+def part_relief(p):
+    """Part de l'écran qui change quand on retire le relief : proche de zéro si la montagne n'est pas dessinée."""
+    return p.evaluate("""(()=>{const g=M.R.getContext(),c=g.canvas,n=c.width*c.height*4,A=new Uint8Array(n),B=new Uint8Array(n),l=X=>{M.dessiner(0);g.bindFramebuffer(g.FRAMEBUFFER,null);g.readPixels(0,0,c.width,c.height,g.RGBA,g.UNSIGNED_BYTE,X)};
+      l(A);matT.visible=false;l(B);matT.visible=true;M.dessiner(0);let k=0;for(let i=0;i<n;i+=4)if(Math.abs(A[i]-B[i])+Math.abs(A[i+1]-B[i+1])+Math.abs(A[i+2]-B[i+2])>18)k++;return Math.round(k/n*400)})()""")
+
+
+STATIONS = ['Les 3 Vallées', 'Paradiski', 'Chamonix – Grands Montets', 'Bergün', 'Savognin', 'Wolzenalp', 'Nordkette', 'Bielmonte']
+
+
+def descentes(p, noms, echecs):
+    """Une piste par station : skieur posé sur la neige, caméra hors du sol, montagne visible."""
+    for n in noms:
+        ok = p.evaluate("""n=>{const d=J.D.find(x=>x.n===n);let f=null;if(d)for(const k of M.morceaux)for(const q of k.F)if(q.d===d.id&&q.n&&q.t<4&&q.L<5&&(!f||q.L>f.f.L))f={f:q,k};if(!f)return null;if(M.desc)M.finDescente();window.__C=[];window.__R=window.__R||M.rendre;M.rendre=()=>{};M.partir(f);M.desc.v=25;return f.f.n}""", n)
+        if not ok:
+            echecs.append(f'piste introuvable à {n}')
+            continue
+        for _ in range(40):  # le trajet est calculé sans dessiner ; seule l'arrivée est dessinée puis contrôlée
+            p.evaluate("""(()=>{for(let i=0;i<3;i++){M.dessiner(.07);const c=M.cam.position;__C.push(c.y/MU.uEx.value-M.solVu(pxx(c.x),pxy(c.z)))}})()""")
+            p.wait_for_timeout(60)
+        p.evaluate('M.desc.pause = true')
+        for _ in range(40):
+            if p.evaluate('(M.dessiner(0), M.manque)') == 0:
+                break
+            p.wait_for_timeout(250)
+        r = p.evaluate("""(()=>{const q=trace(M.desc,M.desc.s),a=MOI.p[2]-M.solD(M.desc,M.desc.s,[q.x,q.y]);return {ecart:+a.toFixed(1),camera:+Math.min(...__C).toFixed(1),metres:Math.round(M.desc.s*1000)}})()""")
+        p.evaluate('M.rendre = window.__R; 0')
+        r['relief'] = part_relief(p)
+        bon = abs(r['ecart']) < 3 and r['camera'] > .8 and r['metres'] > 60 and r['relief'] > 25
+        print(f"  {n}, {ok} : skieur à {r['ecart']} m du sol, caméra à {r['camera']} m au moins, {r['metres']} m parcourus, relief sur {r['relief']} % de l'écran", '' if bon else ': ÉCHEC')
+        if not bon:
+            echecs.append(f'descente à {n}')
+    p.evaluate("document.querySelector('#dq')?.click()")
+
+
+def controle(p, echecs, ou):
+    g = graphisme(p)
+    print(f'  {ou}, graphisme :', g)
+    if g['ko'] or g['images'] > 16 or g['erreur']:
+        echecs.append(f'graphisme {ou}')
+    x = part_relief(p)
+    print(f"  {ou}, relief dessiné sur {x} % de l'écran")
+    if x < 25:
+        echecs.append(f'relief absent {ou}')
+
+
 with sync_playwright() as pw, tempfile.TemporaryDirectory() as profil:
     m = getattr(pw, MOTEUR)
     opt = dict(viewport={'width': 390, 'height': 844}, color_scheme='dark')
@@ -66,10 +118,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as profil:
     except Exception:
         if URL.startswith('https:'):  # l'image du jour n'est ajoutée qu'à la publication
             echecs.append('étendue vue par satellite')
-    n = p.evaluate("""(()=>{const gl=M.R.getContext(),S=[gl.SAMPLER_2D,gl.SAMPLER_3D,gl.INT_SAMPLER_2D];let x=0;for(const q of M.R.info.programs){const g=q.program,s=gl.getShaderSource(q.fragmentShader);let k=0;for(let i=0;i<gl.getProgramParameter(g,gl.ACTIVE_UNIFORMS);i++){const u=gl.getActiveUniform(g,i);if(S.includes(u.type)&&s.split(new RegExp('\\\\b'+u.name+'\\\\b')).length>2)k+=u.size}x=Math.max(x,k)}return x})()""")
-    print('  images lues par un programme :', n, 'sur 16')
-    if n > 16:  # limite des iPhone et de nombreux ordinateurs ; le navigateur d'essai en accepte plus
-        echecs.append('trop d\'images par programme')
+    controle(p, echecs, 'téléphone')
     try:  # décor réel, puis descente de la piste qui passe dans la montagne
         p.evaluate("(()=>{Object.assign(M.goal,{x:wx(5236),z:wz(10541),d:2.2,p:22,az:330});M.fly=null;M.apres=null})()")
         rendu(p, 40)
@@ -84,6 +133,12 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as profil:
     except Exception as e:
         echecs.append('décor')
         print('  décor : échec,', str(e)[:300])
+    try:
+        descentes(p, STATIONS, echecs)
+    except Exception as e:
+        echecs.append('descentes')
+        print('  descentes : échec,', str(e)[:300])
+    p.evaluate("(()=>{const d=J.D.find(x=>x.n==='Paradiski');location.hash='#paradiski';Object.assign(M.goal,{x:wx(d.x),z:wz(d.y),d:30,p:30,az:40});Object.assign(M.cur,M.goal)})()")
     p.evaluate("document.querySelector('#hl')?.click()")
     try:
         attendre(p, 'HL.liste.length > 0 && HL.cours === null', 120)
@@ -112,4 +167,15 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as profil:
         c.set_offline(False)
     print('  erreurs avec réseau :', err or 'aucune')
     c.close()
+    try:  # écran d'ordinateur : arbres plus denses, ombres portées, autre lissage
+        opt.pop('viewport')
+        n = getattr(pw, MOTEUR).launch(**{k: v for k, v in opt.items() if k in ('args', 'executable_path', 'firefox_user_prefs', 'headless')})
+        p, t = ouvrir(n.new_context(viewport={'width': 1280, 'height': 800}, color_scheme='dark'), URL + '#paradiski', err)
+        print(f"  ordinateur : ouverture en {t} s, dalles manquantes {rendu(p)}")
+        controle(p, echecs, 'ordinateur')
+        descentes(p, STATIONS[2:5], echecs)
+        n.close()
+    except Exception as e:
+        echecs.append('ordinateur')
+        print('  ordinateur : échec,', str(e)[:300])
     sys.exit('échec : ' + ', '.join(echecs) if echecs else 0)

@@ -1,0 +1,12 @@
+# Versions
+
+Le numéro affiché dans la carte (Calques, rubrique « Version ») correspond à cette liste. Le deuxième chiffre change avec une nouveauté, le troisième avec une correction.
+
+| Version | Date | Contenu | Essai avant mise en ligne |
+| --- | --- | --- | --- |
+| 3.1.3 | 25 décembre 2026 | Descente : skieur et caméra posés sur le relief affiché, dans toutes les stations ; dalles de relief retirées de la mémoire puis redemandées ; skieur au-dessus du tableau de bord sur téléphone ; numéro de version | Trois moteurs, téléphone et ordinateur, huit stations |
+| 3.1.2 | 25 décembre 2026 | Relief de nouveau dessiné sur iPhone : 16 images au plus par programme graphique | Trois moteurs |
+| 3.1.1 | 25 décembre 2026 | Rendu plus léger, tableau de descente sur écran moyen. Défaut introduit : relief absent sur iPhone | Trois moteurs, sans contrôle de la limite d'images |
+| 3.1.0 | 25 décembre 2026 | Nouvelle apparence, forêts, bâtiments, remontées animées, descente à ski, tunnels | Trois moteurs |
+| 3.0.0 | 24 décembre 2026 | Neige vue par satellite, mode hors ligne, position, webcams | Trois moteurs |
+| 2.0.0 | 23 décembre 2026 | Première mise en ligne | Essai manuel |

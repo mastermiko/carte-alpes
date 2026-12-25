@@ -22,9 +22,12 @@ function couper() { // repère les segments enterrés dans les tracés posés su
   }
 }
 // ───────────────────────── tube et portails du tunnel le plus proche
+function etendue(t) { // portion vraiment recouverte par la montagne, avec le relief chargé ; rien si elle n'existe pas
+  const couvert = s => { const p = enTunnel(t, s); return M.sol(p[0], p[1]) - mix(t.h[0], t.h[1], s / t.T); }; let s0 = 0, s1 = t.T; while (s0 < t.T * .45 && couvert(s0) < 4.2) s0 += 1; while (s1 > t.T * .55 && couvert(s1) < 4.2) s1 -= 1; return s0 >= t.T * .45 || s1 <= t.T * .55 ? null : [s0, s1];
+}
 let matTu = null; function tube(t) {
   if (TUN.x) { M.scene.remove(TUN.x); TUN.x.geometry.dispose(); M.mobiles.splice(M.mobiles.indexOf(TUN.x), 1); TUN.x = null; } U.uTn.value = 0; TUN.act = t; if (!t) return;
-  const hs = s => mix(t.h[0], t.h[1], s / t.T), couvert = s => { const p = enTunnel(t, s); return M.sol(p[0], p[1]) - hs(s); }; let s0 = 0, s1 = t.T; while (s0 < t.T * .45 && couvert(s0) < 4.2) s0 += 1; while (s1 > t.T * .55 && couvert(s1) < 4.2) s1 -= 1; if (s0 >= t.T * .45 || s1 <= t.T * .55) { TUN.act = t; return; } // relief trop peu détaillé ici : pas de tube
+  const hs = s => mix(t.h[0], t.h[1], s / t.T), et = etendue(t); if (!et) { TUN.act = t; return; } const [s0, s1] = et; // relief trop peu détaillé ici : pas de tube
   t.s0 = s0; t.s1 = s1; // le tube commence là où la montagne le recouvre ; avant, une tranchée à ciel ouvert
   const org = [wx(t.P[0][0]), wz(t.P[0][1])], n = Math.max(6, Math.min(160, Math.round((s1 - s0) / 4))), P = [], Q = [], N = [], I = [], C = []; // coupes : [x, y, altitude, normale à l'axe]
   const coupe = s => { const p = enTunnel(t, s), a = enTunnel(t, Math.max(0, s - 6)), b = enTunnel(t, Math.min(t.T, s + 6)), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return { s, x: p[0], y: p[1], h: hs(s), ux: (b[0] - a[0]) / l, uy: (b[1] - a[1]) / l }; }; for (let i = 0; i <= n; i++) C.push(coupe(mix(s0, s1, i / n)));
@@ -56,11 +59,11 @@ let tTu = 0; M.tunnel = function () {
   for (const t of TUN.L) { const p = t.P[0], q = t.P.at(-1), d = Math.min(Math.hypot(p[0] - X, p[1] - Y), Math.hypot(q[0] - X, q[1] - Y)) * KM; let on = pres && d < 14000; if (on && (sol || !t.on)) { const h = [M.sol(p[0], p[1]), M.sol(q[0], q[1])]; if (Math.abs(h[0] - t.h[0]) + Math.abs(h[1] - t.h[1]) > .3) { t.h = h; maj = true; if (TUN.act === t) TUN.act = null; } }
     if (on && !M.desc) on = (t.k ? M.lifts : M.dif[Math.min(t.c, 5)]) && !(masque(p, t.h[0]) && masque(q, t.h[1])); // caché derrière un autre relief : pas de pointillés
     if (on !== t.on || maj && on) { t.on = on; for (let i = 1; i < t.P.length; i++) { const o = (t.o + i - 1) * 8; D.array[o + 2] = mix(t.h[0], t.h[1], t.l[i - 1] / t.T); D.array[o + 6] = mix(t.h[0], t.h[1], t.l[i] / t.T); D.array[o + 7] = on ? t.c * 1024 + t.d : 9216; } D.needsUpdate = true; M.dirty = true; }
-    if (!t.k && d < m && (M.desc || c.d < 9)) { m = d; b = t; } }
+    if (!t.k && d < m && (M.desc ? M.desc.tu.some(u => u.t === t) : c.d < 9)) { m = d; b = t; } }
   if (b !== TUN.act || b && (TUN.ex !== U.uEx.value || TUN.vt !== M.verSol)) { TUN.vt = M.verSol; TUN.ex = U.uEx.value; tube(b); M.dirty = true; }
 };
 // parcours de descente : portions souterraines, avec l'altitude du tunnel et non celle de la montagne
 M.passages = function (D) { D.tu = []; for (const t of TUN.L) { if (t.k) continue; let a = null, b = null, s0 = 0, s1 = 0; for (let s = 0; s <= D.T; s += .004) { const p = surPiste(D, s); if (p[0] < t.bb[0] || p[0] > t.bb[2] || p[1] < t.bb[1] || p[1] > t.bb[3]) continue; const [d, q] = surTunnel(t, p[0], p[1]); if (d > 13) continue; if (a === null) { a = s; s0 = q; } b = s; s1 = q; } if (a !== null && Math.abs(s1 - s0) > t.T * .6) { t.h = [M.sol(...t.P[0]), M.sol(...t.P.at(-1))]; D.tu.push({ a, b, t, s0, s1 }); } } };
-const dessous = t => { if (t.vu !== M.verSol) { t.vu = M.verSol; t.h = [M.sol(...t.P[0]), M.sol(...t.P.at(-1))]; let m = 0; for (let i = 1; i < 12; i++) { const s = i / 12 * t.T, p = enTunnel(t, s); m = Math.max(m, M.sol(p[0], p[1]) - mix(t.h[0], t.h[1], i / 12)); } t.sous = m > 4.2; } return t.sous; }; // la montagne passe-t-elle vraiment au-dessus, avec le relief chargé ?
+const dessous = t => { if (t.vu !== M.verSol) { t.vu = M.verSol; t.h = [M.sol(...t.P[0]), M.sol(...t.P.at(-1))]; t.sous = !!etendue(t); } return t.sous; }; // la montagne passe-t-elle vraiment au-dessus, avec le relief chargé ?
 M.sousTerre = function (D, s) { let k = 0; for (const u of D.tu || []) if (dessous(u.t)) k = Math.max(k, smooth(u.a - .03, u.a, s) * smooth(u.b + .02, u.b, s)); return k; };
-M.solD = function (D, s, p) { for (const u of D.tu || []) if (s >= u.a && s <= u.b && dessous(u.t)) return mix(u.t.h[0], u.t.h[1], clamp(mix(u.s0, u.s1, (s - u.a) / (u.b - u.a || 1)) / u.t.T, 0, 1)); return M.sol(p[0], p[1]); };
+M.solD = function (D, s, p, sol = M.sol) { for (const u of D.tu || []) if (s >= u.a && s <= u.b && dessous(u.t)) return mix(u.t.h[0], u.t.h[1], clamp(mix(u.s0, u.s1, (s - u.a) / (u.b - u.a || 1)) / u.t.T, 0, 1)); return sol(p[0], p[1]); };
