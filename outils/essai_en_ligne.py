@@ -1,5 +1,5 @@
 """Essai du site dans un vrai moteur, avant ou après publication : ouverture sur téléphone et sur ordinateur, relief réellement dessiné,
-descentes dans plusieurs stations, tunnel, enregistrement d'un domaine, réouverture sans réseau, position simulée."""
+descentes dans plusieurs stations, enchaînement de pistes et de remontées, tunnel, enregistrement d'un domaine, réouverture sans réseau, position simulée."""
 import os, sys, tempfile, time
 from playwright.sync_api import sync_playwright
 
@@ -87,6 +87,70 @@ def descentes(p, noms, echecs):
     p.evaluate("document.querySelector('#dq')?.click()")
 
 
+# Une étape de la visite, FIN remplacé par la condition d'arrêt, calculée sans dessiner jusqu'à la condition voulue ; s'arrête aussi sur une valeur invalide ou un blocage.
+ETAPE = """async max=>{const D=M.desc,test=D=>FIN,R=M.rendre;M.rendre=()=>{};let i=0,bas=99,ec=0,ok=false;try{for(;i<max;i++){M.dessiner(.1);if(i%5===0)await new Promise(r=>setTimeout(r,6));const c=M.cam.position;
+  if(![c.x,c.y,c.z,D.s,D.T,D.vr].every(Number.isFinite))return {ko:'valeur invalide'};if(!D.tr&&!(D.so>.1))bas=Math.min(bas,c.y/MU.uEx.value-M.solVu(pxx(c.x),pxy(c.z)));if(D.mode<2){const q=trace(D,D.s);ec=Math.max(ec,Math.abs(MOI.p[2]-M.solD(D,D.s,[q.x,q.y],M.solVu)))}
+  if(test(D)){ok=true;break}}}finally{M.rendre=R}return {ok,pas:i,camera:+bas.toFixed(1),ecart:+ec.toFixed(1),nom:D.nom,mode:D.mode,choix:D.gr?D.gr.L.map(o=>o.n||'remontée'):[]}}"""
+TOUCHER = """r=>{const B=[...document.querySelectorAll('#choix [data-c]')],b=B.find(b=>!b.classList.contains('suit')&&b.classList.contains('rem')===r);if(!b)return null;const t=B.map(b=>b.getBoundingClientRect()),d=document.querySelector('#descente').getBoundingClientRect();b.click();return {nom:b.querySelector('b').textContent,taille:Math.min(...t.map(q=>q.height)),dans:t.every(q=>q.left>=0&&q.right<=innerWidth&&q.top>=0&&q.bottom<d.bottom-200)}}"""
+
+
+def visite(p, depart, echecs):
+    """Change de piste à un croisement, va jusqu'à une remontée, la prend, puis redescend."""
+    n = p.evaluate("""n=>{let r=null;const d=J.D.find(x=>x.n==='Paradiski').id;for(const k of M.morceaux)for(const f of k.F)if(f.n===n&&f.d===d&&f.t<4&&(!r||f.L>r.f.L))r={f,k};M.partir(r);M.desc.v=25;return M.desc.cr.length}""", depart)
+    suite, bon = [], n > 2
+
+    def etape(fin, maxi=2500):
+        nonlocal bon
+        r = p.evaluate(ETAPE.replace('FIN', '(' + fin + ')'), maxi)
+        if not r.get('ok') or r['camera'] < .8 or r['ecart'] > 3:
+            bon = False
+            print('  visite, étape en échec :', fin, r)
+        return r
+
+    def toucher(remontee):
+        nonlocal bon
+        r = p.evaluate(TOUCHER, remontee)
+        if not r or r['taille'] < 44 or not r['dans']:
+            bon = False
+            print('  visite, panneau en échec :', r)
+        return r and r['nom']
+    etape('D.gr&&!D.gr.fin')
+    rendu_visite(p)
+    g = graphisme(p)
+    suite.append(toucher(False))
+    etape('D.n===2')
+    for _ in range(6):  # jusqu'au pied d'une remontée
+        etape('D.arret||D.gr&&D.gr.L.some(o=>o.r)&&!D.base')
+        if p.evaluate("M.desc.gr&&M.desc.gr.L.some(o=>o.r)"):
+            break
+        suite.append(toucher(False))
+        etape('!D.arret&&!D.base')
+    suite.append(toucher(True))
+    etape('D.mode>0&&D.s>.15')
+    rendu_visite(p)
+    k = graphisme(p)
+    x = part_relief(p)
+    p.evaluate("document.querySelector('#dh').click()")
+    etape('D.arret')
+    suite.append(toucher(False))
+    r = etape('!D.mode&&D.s>.12')
+    if g['ko'] or k['ko'] or max(g['images'], k['images']) > 16 or g['erreur'] or k['erreur'] or x < 25:
+        bon = False
+    print(f"  visite : {depart}, {', '.join(map(str, suite))} ; arrivée sur {r.get('nom')}, relief sur {x} % de l'écran en remontée", '' if bon else ': ÉCHEC')
+    if not bon:
+        echecs.append('visite')
+    p.evaluate("document.querySelector('#dq').click()")
+
+
+def rendu_visite(p):
+    p.evaluate('M.desc.pause = true')
+    for _ in range(40):
+        if p.evaluate('(M.dessiner(0), M.manque)') == 0:
+            break
+        p.wait_for_timeout(250)
+    p.evaluate('M.desc.pause = false')
+
+
 def controle(p, echecs, ou):
     g = graphisme(p)
     print(f'  {ou}, graphisme :', g)
@@ -138,6 +202,11 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as profil:
     except Exception as e:
         echecs.append('descentes')
         print('  descentes : échec,', str(e)[:300])
+    try:
+        visite(p, 'Arpette', echecs)
+    except Exception as e:
+        echecs.append('visite')
+        print('  visite : échec,', str(e)[:300])
     p.evaluate("(()=>{const d=J.D.find(x=>x.n==='Paradiski');location.hash='#paradiski';Object.assign(M.goal,{x:wx(d.x),z:wz(d.y),d:30,p:30,az:40});Object.assign(M.cur,M.goal)})()")
     p.evaluate("document.querySelector('#hl')?.click()")
     try:
@@ -174,6 +243,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as profil:
         print(f"  ordinateur : ouverture en {t} s, dalles manquantes {rendu(p)}")
         controle(p, echecs, 'ordinateur')
         descentes(p, STATIONS[2:5], echecs)
+        visite(p, 'Arpette', echecs)
         n.close()
     except Exception as e:
         echecs.append('ordinateur')

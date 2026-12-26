@@ -2,7 +2,7 @@
 // Domaines enregistrés pour une utilisation sans réseau. Les fichiers restent dans le navigateur (Cache Storage) ; sw.js les sert.
 {
 const CLE = 'alpes-hors-ligne', SOCLE = 'alpes-socle', S = .026549, MARGE = { 9: 40, 10: 18, 11: 8, 12: 3, 13: .6, 14: .6 }; // km autour du domaine, par niveau de relief
-const FIXES = ['./', 'style.css', 'favicon.svg', 'manifest.webmanifest', 'icones/192.png', 'js/moteur.js', 'js/rendu.js', 'js/decor.js', 'js/tunnels.js', 'js/descente.js', 'data/tunnels.json', 'js/jour.js', 'js/horsligne.js', 'js/position.js', 'js/interface.js', 'js/relief-worker.js', 'js/neige-worker.js', 'lib/three.min.js',
+const FIXES = ['./', 'style.css', 'favicon.svg', 'manifest.webmanifest', 'icones/192.png', 'js/moteur.js', 'js/rendu.js', 'js/decor.js', 'js/tunnels.js', 'js/descente.js', 'js/reseau.js', 'data/tunnels.json', 'js/jour.js', 'js/horsligne.js', 'js/position.js', 'js/interface.js', 'js/relief-worker.js', 'js/neige-worker.js', 'lib/three.min.js',
   ...[400, 500, 600].map(p => `lib/barlow-latin-${p}-normal.woff2`), ...[700, 800].map(p => `lib/big-shoulders-latin-${p}-normal.woff2`),
   ...['relief', 'relief-fin', 'neige', 'domaines', 'lieux', 'jours', 'options', 'contours', 'parcs', 'sommets', 'regions', 'parcs-lignes', 'pistes_noms', 'decor'].map(n => `data/${n}.json`), 'data/glaciers.png', 'data/foret.jpg', 'data/lignes.png', 'data/pistes.png', 'relief/base.png'];
 const lire = () => { try { const L = JSON.parse(localStorage.getItem(CLE)); return Array.isArray(L) ? L.filter(x => x && Number.isInteger(x.id) && typeof x.n === 'string') : []; } catch { return []; } };
