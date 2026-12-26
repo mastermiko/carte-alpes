@@ -1,6 +1,7 @@
 """Collecte du jour : neige mesurée, bulletins et ouverture des stations françaises, risque d'avalanche, versants.
 
 Usage : collecte.py            relève aujourd'hui
+        collecte.py --utile      répond « oui » si un relevé est utile : rien aujourd'hui, ou plus de 2 h 30 depuis le dernier
         collecte.py --depuis 2026-12-01   complète les jours passés avec les archives (stations et risque)
 """
 import datetime as dt, re, statistics, sys, xml.etree.ElementTree as ET
@@ -209,8 +210,28 @@ def jour(d, archive=False):
     return True
 
 
+
+def utile(fiche, quand, attente=150):
+    """Les passages sont programmés chaque heure, car GitHub en saute ; un relevé récent rend le suivant inutile."""
+    try:
+        maj = dt.datetime.fromisoformat(str(fiche['maj']).replace('Z', '+00:00'))
+    except (KeyError, TypeError, ValueError):
+        return True
+    return not 0 <= (quand - maj).total_seconds() < attente * 60
+
+
+def fiche_du_jour(d):
+    try:
+        return charger(f'jours/{d}.json')
+    except (OSError, ValueError):
+        return None
+
+
 if __name__ == '__main__':
     auj = dt.datetime.now(PARIS).date()
+    if sys.argv[1:] == ['--utile']:
+        print('oui' if utile(fiche_du_jour(auj), dt.datetime.now(dt.timezone.utc)) else 'non')
+        sys.exit()
     if len(sys.argv) == 3 and sys.argv[1] == '--depuis':
         a, deja = dt.date.fromisoformat(sys.argv[2]), set(charger('jours.json'))
         for i in range(min(220, (auj - a).days)):

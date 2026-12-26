@@ -2,8 +2,8 @@ name: Neige du jour
 
 on:
   schedule:
-    # GitHub lance souvent en retard, et saute parfois un passage : quatre horaires, le suivant rattrape
-    - cron: '23 4,6,9,12 * 11,12,1-5 *' # 5 h 23, 7 h 23, 10 h 23 et 13 h 23 à Paris en hiver, une heure de plus en été
+    # GitHub lance souvent en retard, et saute des passages : une tentative par heure, sans effet si le dernier relevé a moins de 2 h 30
+    - cron: '23 4-13 * 11,12,1-5 *' # de 5 h 23 à 14 h 23 à Paris en hiver, une heure de plus en été
     - cron: '12 7 * 6-10 1' # une fois par semaine hors saison
   workflow_dispatch:
 
@@ -19,15 +19,27 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: write
+    outputs:
+      utile: ${{ steps.utile.outputs.utile }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
+      - name: Un relevé est-il utile ?
+        id: utile
+        env:
+          EVT: ${{ github.event_name }}
+        run: |
+          r=oui; [ "$EVT" = schedule ] && r=$(python3 outils/collecte.py --utile)
+          echo "utile=$r" >> "$GITHUB_OUTPUT"; echo "Relevé utile : $r"
       - name: Essais hors ligne
+        if: steps.utile.outputs.utile == 'oui'
         run: cd outils && python3 essais.py
       - name: Collecte
+        if: steps.utile.outputs.utile == 'oui'
         run: python3 outils/collecte.py
       - name: Enregistrement
+        if: steps.utile.outputs.utile == 'oui'
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -38,7 +50,7 @@ jobs:
           git push -q
 
   publier:
-    if: ${{ !github.event.repository.private }}
+    if: ${{ !github.event.repository.private && needs.collecter.outputs.utile == 'oui' }}
     needs: collecter
     permissions:
       contents: read

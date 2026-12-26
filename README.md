@@ -10,7 +10,7 @@ La carte ne remplace ni le bulletin d'avalanche officiel ni l'avis d'un professi
 | --- | --- | --- |
 | Publication | `.github/workflows/publier.yml` | À chaque modification de `site/`, seulement si l'essai réussit |
 | Essai | `.github/workflows/essai-en-ligne.yml` | Avant chaque publication, ou à la main |
-| Neige du jour | `.github/workflows/neige.yml` | Quatre fois par jour de novembre à mai, chaque lundi le reste de l'année |
+| Neige du jour | `.github/workflows/neige.yml` | De novembre à mai, une tentative par heure de 5 h à 14 h, sans effet si le relevé a moins de 2 h 30 ; chaque lundi le reste de l'année |
 | Neige vue par satellite | `.github/workflows/satellite.yml` | Deux fois par jour de novembre à mai |
 | Données de fond | `.github/workflows/donnees.yml` | À la main, onglet Actions |
 

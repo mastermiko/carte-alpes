@@ -29,4 +29,8 @@ r = c.garder('x', ['s1;99', 's2;98'], av, cle)
 assert len(r) == 10 and r[:2] == ['s1;99', 's2;98'] and 's1;1' not in r  # panne partielle : le neuf passe devant
 assert len(c.garder('x', av[:9], av, cle, True)) == 10 and c.precedent('1999-01-01') == {'st': [], 'res': [], 'ris': [], 'bra': []}
 sys.stdout = sortie
+t = lambda s: dt.datetime.fromisoformat(s + '+00:00')
+assert c.utile(None, t('2026-12-26T04:23')) and c.utile({'maj': 'abc'}, t('2026-12-26T04:23'))  # rien aujourd'hui, ou fiche illisible
+assert not c.utile({'maj': '2026-12-26T04:30Z'}, t('2026-12-26T06:59')) and c.utile({'maj': '2026-12-26T04:30Z'}, t('2026-12-26T07:01'))
+assert c.fiche_du_jour('1999-01-01') is None
 print('essais réussis')
