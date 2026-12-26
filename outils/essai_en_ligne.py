@@ -164,7 +164,7 @@ def reperage(p, echecs):
     p.wait_for_timeout(120)
     p.mouse.up()
     b = p.evaluate(etat)
-    plan = """(()=>{const c=document.querySelector('#planc'),r=c.getBoundingClientRect(),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,S=new Set();for(let i=0;i<d.length;i+=404)S.add(d[i]>>4<<8|d[i+1]>>4<<4|d[i+2]>>4);return {largeur:Math.round(r.width),couleurs:S.size,dans:r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight}})()"""
+    plan = """(()=>{const c=document.querySelector('#planc'),r=c.getBoundingClientRect(),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,S=new Set();for(let i=0;i<d.length;i+=404)S.add(d[i]>>4<<8|d[i+1]>>4<<4|d[i+2]>>4);return {largeur:Math.round(r.width),couleurs:S.size,dans:[r,...[...document.querySelectorAll('#plan button')].map(b=>b.getBoundingClientRect()).filter(q=>q.width)].every(q=>q.left>=3&&q.top>=3&&q.right<=innerWidth-3&&q.bottom<=innerHeight-3)}})()"""
     petit = p.evaluate(plan)
     p.evaluate("document.querySelector('#planb').click()")
     grand = p.evaluate(plan)
