@@ -27,12 +27,13 @@ function tourner(D, v, dt) { // v : pose habituelle ; rend la pose tournée de D
 
 // ───────────────────────── noms posés sur le terrain
 const REP = { cle: '', G: [], L: [], t: 0 };
+const sousTunnel = (x, y) => TUN.L.some(t => x > t.bb[0] && x < t.bb[2] && y > t.bb[1] && y < t.bb[3] && surTunnel(t, x, y)[0] < 14); // sous la montagne : pas de nom à cet endroit
 function groupes(D) { // pistes et remontées nommées du domaine, avec un point tous les 36 m environ
   reseauDe(D.d, D.P[0]); if (REP.cle === RES.cle) return REP.G; for (const l of REP.L) if (l.el) l.el.remove(); Object.assign(REP, { cle: RES.cle, G: [], L: [] }); const N = new Map();
-  for (const [r, F] of [[false, RES.F], [true, RES.R]]) for (const f of F) { if (!f.n || f.inv || f.desc || f.sous > .3) continue; const c = (r ? 'r' : 'p') + f.t + f.n; let g = N.get(c); if (!g) N.set(c, g = { c, n: f.n, t: f.t, r, pts: [], T: 0, haut: -1e9, bas: 1e9, f: r ? f : null }); g.T += f.T; g.haut = Math.max(g.haut, f.P[0].h, f.P.at(-1).h); g.bas = Math.min(g.bas, f.P[0].h, f.P.at(-1).h); const n = Math.max(1, Math.round(f.T / .036)); for (let i = 0; i <= n; i++) { const q = pointA(f, i / n * f.T); g.pts.push([q.px, q.py]); } }
+  for (const [r, F] of [[false, RES.F], [true, RES.R]]) for (const f of F) { if (!f.n || f.inv || f.desc || f.sous > .3) continue; const c = (r ? 'r' : 'p') + f.t + f.n; let g = N.get(c); if (!g) N.set(c, g = { c, n: f.n, t: f.t, r, pts: [], T: 0, haut: -1e9, bas: 1e9, f: r ? f : null }); g.T += f.T; g.haut = Math.max(g.haut, f.P[0].h, f.P.at(-1).h); g.bas = Math.min(g.bas, f.P[0].h, f.P.at(-1).h); const n = Math.max(1, Math.round(f.T / .036)); for (let i = 0; i <= n; i++) { const q = pointA(f, i / n * f.T); if (!sousTunnel(q.px, q.py)) g.pts.push([q.px, q.py]); } }
   return REP.G = [...N.values()];
 }
-const libre = (x, y, h) => { const c = M.cam.position, X = pxx(c.x), Y = pxy(c.z), y0 = c.y / U.uEx.value, l = Math.hypot(x - X, y - Y) * KM; for (let m = 14; m < l - 14; m += Math.max(14, m * .03)) { const t = m / l; if (M.sol(mix(X, x, t), mix(Y, y, t)) > mix(y0, h, t) + .8) return false; } return true; }; // rien entre la caméra et ce point
+const libre = (x, y, h) => { const c = M.cam.position, X = pxx(c.x), Y = pxy(c.z), y0 = c.y / U.uEx.value, l = Math.hypot(x - X, y - Y) * KM; for (let m = 14; m < l - 14; m += Math.max(12, m * .014)) { const t = m / l; if (M.sol(mix(X, x, t), mix(Y, y, t)) > mix(y0, h, t) + .8) return false; } return true; }; // rien entre la caméra et ce point
 // un sommet ou un village n'est nommé que si aucun relief ne le cache : crêtes proches comprises, et rotondité de la Terre
 M.loinCache = function (l, h) {
   const c = M.cam.position, X = pxx(c.x), Y = pxy(c.z), cle = Math.round(X * 2.6) + ':' + Math.round(Y * 2.6) + ':' + Math.round(c.y / .004) + ':' + M.verSol; if (l.kc === cle) return l.kr; l.kc = cle; const ex = U.uEx.value, L = Math.hypot(l.x - X, l.y - Y) * S, bas = s => s * s / 12742, but = (Math.max(h, M.sol(l.x, l.y)) + (l.t === 'som' ? 4 : 18)) * ex - bas(L), fin = L - Math.max(.12, L * .012);
@@ -40,10 +41,10 @@ M.loinCache = function (l, h) {
 };
 M.nomsProches = function (D) { // étiquettes à placer : une par piste ou remontée visible, au point le plus lisible
   const G = groupes(D), [ex, ey] = D.e, pt = M.w < 720, o = {}, V = []; for (const g of G) { let m = 1e9; for (const p of g.pts) { const d = Math.abs(p[0] - ex) + Math.abs(p[1] - ey); if (d < m) m = d; } g.m = m * KM; if (g.m < 3400 && !(g.n === D.nom && !D.haut && (g.r ? D.mode > 0 : g.t === D.t))) V.push(g); } V.sort((a, b) => a.m - b.m);
-  for (const l of REP.L) l.ici = false; let n = 0; const max = pt ? 14 : 26; for (const g of V) { if (n >= max) break; const dh = g.r ? 8 : 2, bon = p => { const h = M.sol(p[0], p[1]) + dh; M.ecran(p[0], p[1], h, o); return o.ok && o.x > 34 && o.x < M.w - 34 && o.y > 60 && o.y < M.h - 40 && o.d > .04 && o.d < 3.4 ? h : null; }; let l = g.l, h = l && l.vu ? bon([l.x, l.y]) : null; if (h !== null && !libre(l.x, l.y, h)) h = null;
-    if (h === null) { const C = []; for (const p of g.pts) { const h = bon(p); if (h !== null) C.push([Math.abs(Math.log(o.d / .16)) + Math.abs(o.x / M.w - .5) * .6, p, h]); } C.sort((a, b) => a[0] - b[0]); let q = null; for (let i = 0, k = 0; i < C.length && k < 9; i += 1 + (C.length >> 4), k++) if (libre(...C[i][1], C[i][2])) { q = C[i]; break; } if (!q) { if (l) l.vu = false; continue; }
-      if (!l) { l = g.l = { t: g.r ? 'rem' : 'pis', n: g.n, v: 0, el: null, s: {}, g }; REP.L.push(l); } l.x = q[1][0]; l.y = q[1][1]; h = q[2]; }
-    l.vu = l.ici = true; l.h = h; l.dist = Math.hypot(l.x - ex, l.y - ey) * KM; l.pr = 1e4 - g.m; n++; } return REP.L;
+  for (const l of REP.L) l.ici = false; const n = [0, 0], max = pt ? [9, 7] : [17, 12]; for (const g of V) { if (n[+g.r] >= max[+g.r]) continue; const dh = g.r ? 8 : 2, bon = p => { const h = M.sol(p[0], p[1]) + dh; M.ecran(p[0], p[1], h, o); return o.ok && o.x > 34 && o.x < M.w - 34 && o.y > 60 && o.y < M.h - 40 && o.d > .04 && o.d < 3.4 ? h : null; }; let l = g.l, h = l && l.vu && l.v ? bon([l.x, l.y]) : null; if (h !== null && !libre(l.x, l.y, h)) h = null;
+    if (h === null) { const C = []; for (const p of g.pts) { const h = bon(p); if (h !== null) C.push([Math.abs(Math.log(o.d / .16)) + Math.abs(o.x / M.w - .5) * .6, p, h]); } C.sort((a, b) => a[0] - b[0]); const A = []; for (let i = 0, k = 0; i < C.length && k < 12 && A.length < 6; i += 1 + (C.length >> 3), k++) if (libre(...C[i][1], C[i][2])) A.push(C[i]); const q = A[0]; if (!q) { if (l) l.vu = false; continue; }
+      if (!l) { l = g.l = { t: g.r ? 'rem' : 'pis', n: g.n, v: 0, el: null, s: {}, g }; REP.L.push(l); } l.x = q[1][0]; l.y = q[1][1]; h = q[2]; l.alt = A.slice(1).map(a => [...a[1], a[2]]); } /* autres points possibles, si la place est prise */
+    l.vu = l.ici = true; l.h = h; l.dist = Math.hypot(l.x - ex, l.y - ey) * KM; l.pr = 1e4 - g.m; n[+g.r]++; } return REP.L;
 };
 M.oublierNoms = () => { for (const l of REP.L) if (l.el) l.el.remove(); REP.L = []; REP.cle = ''; REP.G = []; };
 

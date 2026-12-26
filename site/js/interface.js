@@ -111,7 +111,7 @@ function placerNoms() {
   const cd = M.cur.d, lo = cd > 170; if (lo !== loin) { loin = lo; boite.classList.toggle('loin', lo); for (const l of Lb) if (l.el && l.t === 'dom') { l.w = l.el.offsetWidth; l.hh = l.el.offsetHeight; } M.force = 1; }
   if (M.frame - tL > 6 || tL === 0 || M.force) {
     tL = M.frame; M.force = 0; const C = [], occ = zones().map(r => r.slice()), ok = (x0, y0, x1, y1) => { for (const o of occ) if (x0 < o[2] && x1 > o[0] && y0 < o[3] && y1 > o[1]) return false; return true; };
-    const dsc = M.desc, stop = dsc && (ARRET(dsc) || Math.abs(dsc.ry) > .25), qt = dsc && [...(stop ? QUOTA : QUOTA0)[M.w < 720 ? 0 : 1]]; if (boite.classList.contains('dist') !== !!stop) { boite.classList.toggle('dist', !!stop); for (const l of Lb) if (l.el && (l.t === 'som' || l.t === 'vil')) { if (stop) l.el.dataset.d = kmD(loinDe(l)); l.w = l.el.offsetWidth; l.hh = l.el.offsetHeight; } } if (stop) M.nomsProches(dsc);
+    const dsc = M.desc, stop = dsc && (ARRET(dsc) || Math.abs(dsc.ry) > .25), qt = dsc && [...(stop ? QUOTA : QUOTA0)[M.w < 720 ? 0 : 1]]; if (boite.classList.contains('dist') !== !!stop) { boite.classList.toggle('dist', !!stop); const R = Lb.filter(l => l.el && (l.t === 'som' || l.t === 'vil')); if (stop) for (const l of R) l.el.dataset.d = kmD(loinDe(l)); for (const l of R) { l.w = l.el.offsetWidth; l.hh = l.el.offsetHeight; } } /* écrire d'abord, mesurer ensuite */ if (stop) M.nomsProches(dsc);
     const lim = dsc ? 40 : M.w < 720 ? cd > 170 ? 12 : 22 : cd > 260 ? 20 : cd > 60 ? 36 : 48;
     tous(l => {
       l.on = 0; const cat = l.t === 'sec' ? 'dom' : l.t; if (dsc ? l.t === 'pis' || l.t === 'rem' ? !stop || !l.ici : l.t !== 'som' && !(l.t === 'vil' && (stop || l.cls === ' s')) : !cal[cat]) return; const choisi = sel && l.d === sel && l.t !== 'cam'; if (!choisi && ((l.max && cd > l.max * 1.12) || (l.min && cd < l.min))) return;
@@ -120,8 +120,8 @@ function placerNoms() {
     });
     C.sort((a, b) => b.q - a.q); let n = 0;
     for (const l of C) {
-      if (n >= lim) break; const iq = dsc ? ['som', 'vil', 'pis', 'rem'].indexOf(l.t) : -1; if (dsc && !qt[iq]) continue; if (!l.el) { if (C.length > 400 && l.t === 'som' && n > lim * .8) continue; creer(l); } const a = AN[l.t], x = l.s.x - l.w * a[0], y = l.s.y - l.hh * a[1] - a[2], m = l.t === 'mas' ? 14 : 5;
-      if (x < 3 || y < 3 || x + l.w > M.w - 3 || y + l.hh > M.h - 3 || !ok(x - m, y - m, x + l.w + m, y + l.hh + m)) continue; if (dsc ? iq < 2 && M.loinCache(l, l.hz) : cd < 330 && l.s.d > 1 && M.cache(l.x, l.y, l.hz)) continue; occ.push([x, y, x + l.w, y + l.hh]); l.on = 1; n++; if (dsc) qt[iq]--; if (iq > 1) { const t = kmD(l.dist); if (t !== l.dit) l.el.lastChild.textContent = l.dit = t; }
+      if (n >= lim) break; const iq = dsc ? ['som', 'vil', 'pis', 'rem'].indexOf(l.t) : -1; if (dsc && !qt[iq]) continue; if (!l.el) { if (C.length > 400 && l.t === 'som' && n > lim * .8) continue; creer(l); } const a = AN[l.t], m = l.t === 'mas' ? 14 : 5; let x, y; const tient = () => { x = l.s.x - l.w * a[0]; y = l.s.y - l.hh * a[1] - a[2]; return !(x < 3 || y < 3 || x + l.w > M.w - 3 || y + l.hh > M.h - 3 || !ok(x - m, y - m, x + l.w + m, y + l.hh + m)); };
+      if (!tient()) { if (iq < 2 || l.v || !l.alt) continue; let trouve = false; for (const q of l.alt) { M.ecran(q[0], q[1], q[2], l.s); if (l.s.ok && tient()) { [l.x, l.y, l.hz] = q; l.h = q[2]; l.dist = loinDe(l); trouve = true; break; } } if (!trouve) continue; } if (dsc ? iq < 2 && M.loinCache(l, l.hz) : cd < 330 && l.s.d > 1 && M.cache(l.x, l.y, l.hz)) continue; occ.push([x, y, x + l.w, y + l.hh]); l.on = 1; n++; if (dsc) qt[iq]--; if (iq > 1) { const t = kmD(l.dist); if (t !== l.dit) l.el.lastChild.textContent = l.dit = t; }
     }
     tous(l => { if (!l.el || l.v === l.on) return; l.v = l.on; l.el.classList.toggle('vu', !!l.on); l.el.style.pointerEvents = l.on ? '' : 'none'; if (l.on && l.el.tagName !== 'DIV') l.el.style.visibility = ''; });
   }
