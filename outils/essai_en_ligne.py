@@ -69,8 +69,10 @@ def descentes(p, noms, echecs):
         if not ok:
             echecs.append(f'piste introuvable à {n}')
             continue
-        for _ in range(40):  # le trajet est calculé sans dessiner ; seule l'arrivée est dessinée puis contrôlée
-            p.evaluate("""(()=>{for(let i=0;i<3;i++){M.dessiner(.07);const c=M.cam.position;__C.push(c.y/MU.uEx.value-M.solVu(pxx(c.x),pxy(c.z)))}})()""")
+        for k in range(240):  # le trajet est calculé sans dessiner ; seule l'arrivée est dessinée puis contrôlée. Le départ attend le relief : la durée dépend du réseau
+            m = p.evaluate("""(()=>{for(let i=0;i<3;i++){M.dessiner(.07);const c=M.cam.position;__C.push(c.y/MU.uEx.value-M.solVu(pxx(c.x),pxy(c.z)))}return M.desc.s*1000})()""")
+            if k >= 39 and m > 100:
+                break
             p.wait_for_timeout(60)
         p.evaluate('M.desc.pause = true')
         for _ in range(40):
