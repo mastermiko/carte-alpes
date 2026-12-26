@@ -48,24 +48,31 @@ function croisements(D, de, bout) { // de : début de la recherche (km) ; bout :
 // ───────────────────────── choisir, puis passer d'un tronçon au suivant
 const poserParcours = (D, P, de = 0) => { D.P = P; D.L = longueurs(P); D.T = D.L.at(-1); M.passages(D, de); };
 M.choisir = function (o) { // o : possibilité affichée ; null : rester sur la piste
-  const D = M.desc; if (!D || o && o.s < D.s + .004 && !D.arret) return false; const B = D.base; if (B) { Object.assign(D, { P: B.P, L: B.L, T: B.T, tu: B.tu, nuls: B.nuls, base: null, s: Math.min(D.s, B.T) }); } D.choix = o; D.kc = null; M.dirty = true; if (!o) return true;
+  const D = M.desc; if (!D || D.fondu || o && o.s < D.s + .004 && !D.arret) return false; const B = D.base; if (B) { Object.assign(D, { P: B.P, L: B.L, T: B.T, tu: B.tu, nuls: B.nuls, base: null, s: Math.min(D.s, B.T) }); } D.choix = o; D.kc = null; M.dirty = true; if (!o) return true;
   if (D.mode) { if (D.arret) arriver(D); return true; } // en remontée : le choix attend l'arrivée
   if (o.r && o.d > 170) { if (D.arret) sauter(D, o); return true; }
   D.base = { P: D.P, L: D.L, T: D.T, tu: D.tu, nuls: D.nuls }; D.nuls = D.T - D.s < .05 ? [...D.nuls.filter(z => D.s - z < .2), D.T] : D.nuls.filter(z => D.s - z < .2); poserParcours(D, [...jusque({ P: D.P, l: D.L }, o.s), ...o.P], Math.max(0, o.s - .02)); D.arret = false; return true;
 };
-const troncon = (D, o) => { D.n++; Object.assign(D, { nom: o.n, t: o.t, choix: null, base: null, kc: null }); if (M.surTroncon) M.surTroncon(D); };
+const troncon = (D, o) => { D.n++; Object.assign(D, { haut: false, nom: o.n, t: o.t, choix: null, base: null, kc: null }); if (M.surTroncon) M.surTroncon(D); };
 function valider(D) { // le croisement est passé : la nouvelle piste devient le tronçon en cours
   const o = D.choix; D.bilan.km += o.s - D.a; D.bilan.dz += Math.max(0, pointA({ P: D.P, l: D.L }, D.a).h - pointA({ P: D.P, l: D.L }, o.s).h); D.a = o.s; if (o.r) { D.vers = o.r; D.cr = []; } else { D.vers = null; D.vient = null; D.nom = o.n; D.cr = croisements(D, D.a); } troncon(D, o);
 }
-const sauter = (D, o) => { if (!D.mode) { D.bilan.km += D.T - D.a; D.bilan.dz += Math.max(0, pointA({ P: D.P, l: D.L }, D.a).h - D.P.at(-1).h); } D.n++; monter(D, o.r); D.tr = D.cp = null; D.s = 0; D.debut = performance.now(); D.f0 = M.frame; }; // trop loin pour y aller à ski
+const attendre = D => { D.tr = D.cp = null; D.debut = performance.now(); D.f0 = M.frame; D.voile = true; }, fondu = (D, f) => { D.vr = D.mode ? D.vr : 0; D.fondu = { t: 0, f }; M.dirty = true; }; // l'image s'efface, la suite se met en place, puis l'image revient quand le relief est là
+const sauter = (D, o) => fondu(D, () => { if (!D.mode && !D.haut) { D.bilan.km += D.T - D.a; D.bilan.dz += Math.max(0, pointA({ P: D.P, l: D.L }, D.a).h - D.P.at(-1).h); } D.n++; monter(D, o.r); attendre(D); }); // trop loin pour y aller à ski
 function arriver(D) { // bout du tronçon : remontée, piste choisie d'avance, ou arrêt
   if (D.choix && D.choix.r && D.choix.d > 170) { sauter(D, D.choix); return; }
   if (D.choix && D.base) { valider(D); if (D.s < D.T) return; } // gare à quelques mètres du bout de la piste
-  if (D.vers) { const r = D.vers; if (D.mode < 2) { D.bilan.km += D.T - D.a; } monter(D, r); return; }
-  const o = D.choix; if (D.mode && o) { D.bilan.haut += D.mode ? Math.max(0, D.P.at(-1).h - D.P[0].h) : 0; const d = D.P.at(-1), v = D.vient; passer(D); Object.assign(D, { mode: 0, cable: null, vers: o.r || null, vient: v, nom: o.n }); poserParcours(D, [{ ...d }, ...o.P]); D.cr = o.r ? [] : croisements(D, 0); troncon(D, o); return; }
+  if (D.vers) { const r = D.vers; D.bilan.km += D.T - D.a; D.a = D.T; r.t === 12 ? monter(D, r) : fondu(D, () => monter(D, r)); return; }
+  if (D.mode) { D.mode === 1 ? deposer(D) : fondu(D, () => deposer(D)); return; }
   D.arret = true; D.vr = 0; D.kc = null; M.surDescente && M.surDescente(true);
 }
-const passer = D => { D.tr = D.cp ? { t: 0, p: D.cp.clone(), q: D.cq.clone() } : null; Object.assign(D, { s: 0, a: 0, vr: 0, tu: [], nuls: [0], arret: false, h: null, az: null, hv: undefined, lat: undefined, ro: undefined, base: null, choix: null, vers: null }); }; // la caméra glisse d'une vue à l'autre
+function deposer(D) { // en haut : le skieur est sur la neige, au départ de la piste choisie ou de la plus proche, face à la pente
+  const L = D.cr.at(-1).L, o = D.choix, ref = o && !o.r ? o : L.filter(q => !q.r).sort((a, b) => a.d - b.d)[0], fin = D.P.at(-1), av = pointA({ P: D.P, l: D.L }, Math.max(0, D.T - .03)), v = D.vient, sol = D.mode === 1, l = ref ? longueurs(ref.P) : null, q0 = ref ? ref.P[0] : fin, q1 = ref ? pointA({ P: ref.P, l }, Math.min(l.at(-1), .06)) : { px: 2 * fin.px - av.px, py: 2 * fin.py - av.py }, n = Math.hypot(q1.px - q0.px, q1.py - q0.py) || 1, k = .03 / S / n, P = [{ px: q0.px - (q1.px - q0.px) * k, py: q0.py - (q1.py - q0.py) * k, h: q0.h }, { ...q0 }];
+  passer(D); if (!sol) D.tr = D.cp = null; Object.assign(D, { mode: 0, cable: null, vient: v, haut: true }); poserParcours(D, o ? [...P, ...(o.r ? o.P : o.P.slice(1))] : P); D.s = D.a = Math.min(.03, D.T); D.nuls = [D.s];
+  if (o) { D.haut = false; D.vers = o.r || null; if (!o.r) D.vient = null; D.nom = o.n; D.cr = o.r ? [] : croisements(D, D.a); troncon(D, o); return; }
+  D.cr = [{ a: D.T, b: D.T, fin: true, id: 'haut' + D.n, L: L.map(q => { q.s = D.T; const w = q.r ? q.P[0] : pointA({ P: q.P, l: longueurs(q.P) }, .06); q.an = angle(D, D.T, w.px, w.py); return q; }).sort((a, b) => a.an - b.an) }]; D.arret = true; D.kc = null; M.surDescente && M.surDescente(true);
+}
+const passer = D => { D.tr = D.cp ? { t: 0, p: D.cp.clone(), q: D.cq.clone() } : null; Object.assign(D, { s: 0, a: 0, vr: 0, tu: [], nuls: [0], arret: false, h: null, az: null, hv: undefined, lat: undefined, ro: undefined, base: null, choix: null, vers: null, haut: false }); }; // la caméra glisse d'une vue à l'autre
 
 // ───────────────────────── remontées : le skieur prend le siège ou la cabine que l'on voit déjà tourner
 function cableDe(r) { // la remontée du décor dont les deux gares correspondent
@@ -78,10 +85,14 @@ M.genre = r => { const c = r.t === 10 && cableDe(r); return r.t !== 10 ? null : 
 const REELLE = { 10: 6, 11: 4, 12: 3, 13: 8 }; // vitesse réelle approchée, en m/s
 function monter(D, r) {
   passer(D); const c = r.t !== 13 ? cableDe(r) : null; let P = r.P; if (c) { const o = r.t === 12 ? c.sens * c.L.e / 2000 : 0; P = c.L.Q.map(q => ({ px: c.x0 + (q.x + c.L.ux * o) / S, py: c.y0 + (q.z + c.L.uz * o) / S, h: q.g })); if (c.sens < 0) P.reverse(); }
-  Object.assign(D, { mode: r.t === 12 ? 1 : c ? 2 : 3, cable: c, vient: r, vm: c ? c.L.v : REELLE[r.t] }); poserParcours(D, P); D.tu = []; D.nom = r.n || ''; D.t = r.t; if (c) { const p = LIFTS[c.L.k][3]; if (p) D.s = -Math.min((1 - (c.L.f || 0)) * p, 22) / 1000; }
+  Object.assign(D, { mode: r.t === 12 ? 1 : c ? 2 : 3, cable: c, vient: r, vm: c ? c.L.v : REELLE[r.t] }); poserParcours(D, P); D.nom = r.n || ''; D.t = r.t; D.vr = D.vm * D.vit;
+  if (D.mode === 2) { const N = c.L.N, libre = m => { const p = auCable(c, m), q = auCable(c, Math.max(0, m - 9)); return !dansBati(p[0], p[1]) && !dansBati(q[0], q[1]); }; let a = 12, b = 8; while (a < Math.min(80, N * .3) && !libre(a)) a += 4; while (b < Math.min(80, N * .3) && !libre(N - b)) b += 4; poserParcours(D, jusque({ P: D.P, l: D.L }, (N - b) / 1000)); D.s = a / 1000; } // la vue commence hors du bâtiment de la gare, et s'arrête avant celui du haut
+  D.tu = []; if (D.mode > 1) D.tr = D.cp = null;
   D.cr = croisements(D, 0, true); D.kc = null; if (M.surTroncon) M.surTroncon(D); if (r.sous > .3) M.passerMontee();
 }
-M.passerMontee = function () { const D = M.desc; if (!D || !D.mode) return; D.s = D.T; D.tr = null; D.cp = null; D.debut = performance.now(); D.f0 = M.frame; D.h = null; D.az = null; D.hv = undefined; M.dirty = true; };
+M.passerMontee = function () { const D = M.desc; if (!D || !D.mode) return; fondu(D, () => { deposer(D); attendre(D); }); };
+const dansBati = (px, py) => { if (!DEC.bati) return false; const x = (px - DEC.x0) * KM, z = (py - DEC.y0) * KM; for (const B of DEC.bati) for (const b of B.L) { const dx = x - b[0] * KM, dz = z - b[1] * KM; if (Math.abs(dx) > 60 || Math.abs(dz) > 60) continue; const a = b[4] + (b[3] > b[2] ? Math.PI / 2 : 0), c = Math.cos(a), s = Math.sin(a); if (Math.abs(dx * c + dz * s) < Math.max(b[2], b[3]) / 2 + 1.5 && Math.abs(dz * c - dx * s) < Math.min(b[2], b[3]) / 2 + 1.5) return true; } return false; };
+M.reprendre = function () { const D = M.desc; if (D.haut) { const r = D.vient; fondu(D, () => monter(D, r)); } else Object.assign(D, { arret: false, s: D.a, vr: 0, h: null, kc: null }); D.pause = false; }; // recommencer le tronçon
 // phase des véhicules d'une remontée : libre, ou calée sur le skieur quand il est dessus. Une unité : un intervalle entre deux sièges, ou une traversée de téléphérique
 M.phase = function (L, dt) { const D = M.desc, pas = LIFTS[L.k][3]; if (D && D.cable && D.mode && D.cable.L === L) { const m = D.s * 1000 + (D.mode === 1 ? 2.45 : 0); if (pas) L.w = Math.floor(m / pas); L.f = pas ? (m / pas % 1 + 1) % 1 : Math.acos(clamp(1 - 2 * m / L.N, -1, 1)) / Math.PI; } else L.f = pas ? (f => { if (f >= 1) L.w = (L.w || 0) + 1; return f % 1; })((L.f || 0) + dt * L.v / pas) : ((L.f || 0) + dt * L.v / L.N) % 2; return L.f; };
 function vueCable(D, dt) { // caméra derrière le siège ou la cabine

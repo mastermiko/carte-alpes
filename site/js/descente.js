@@ -4,7 +4,7 @@ M.descendre = function (P, i = {}) { // P : points {px, py, h} du haut vers le b
   M.fly = null; M.survol = false; const L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i].px - P[i - 1].px, P[i].py - P[i - 1].py) * S);
   M.selAv = U.uSel.value; U.uSel.value = -1; M.desc = { P, L, T: L[L.length - 1], s: 0, a: 0, v: 14, vr: 0, mode: 0, n: 1, nuls: [0], nom: i.n || '', t: i.t || 0, d: i.d ?? -1, cr: [], choix: null, base: null, arret: false, bilan: { km: 0, dz: 0, haut: 0 }, vit: 4, vm: 4, pause: false, h: null, az: null, debut: performance.now(), avant: { ...M.cur }, relief: M.relief }; M.relief = 1.1; U.uEx.value = .0011; M.passages(M.desc); M.desc.cr = P[0].h === undefined ? [] : croisements(M.desc, 0); TUN.vite = true; M.desc.f0 = M.frame; skieurPret(P[0]); M.dirty = true;
 };
-M.finDescente = function () { const D = M.desc; if (!D) return; M.desc = null; M.resize(); U.uSel.value = M.selAv; U.uSous.value = 0; M.relief = D.relief; { const v = { ...D.avant }; if (Math.hypot(M.foc.x - v.x, M.foc.z - v.z) > 4) Object.assign(v, { x: M.foc.x, z: M.foc.z }); Object.assign(M.cur, v); Object.assign(M.goal, v); } M.panneaux(null); M.yT = undefined; TUN.vite = true; for (const x of MOI.objets) x.visible = false; M.force = 1; M.dirty = true; };
+M.finDescente = function () { const D = M.desc; if (!D) return; M.desc = null; M.resize(); U.uSel.value = M.selAv; U.uSous.value = 0; M.relief = D.relief; { const v = { ...D.avant }; if (Math.hypot(M.foc.x - v.x, M.foc.z - v.z) > 4) Object.assign(v, { x: M.foc.x, z: M.foc.z }); Object.assign(M.cur, v); Object.assign(M.goal, v); } M.panneaux(null); document.body.classList.remove('passage'); M.yT = undefined; TUN.vite = true; for (const x of MOI.objets) x.visible = false; M.force = 1; M.dirty = true; };
 function surPiste(D, s) { s = clamp(s, 0, D.T); let a = 0, b = D.L.length - 1; while (b - a > 1) { const m = a + b >> 1; D.L[m] <= s ? a = m : b = m; } const t = (s - D.L[a]) / (D.L[b] - D.L[a] || 1), p = D.P[a], q = D.P[b]; return [mix(p.px, q.px, t), mix(p.py, q.py, t)]; }
 function lisseP(D, s, r) { let x = 0, y = 0; for (let i = -3; i <= 3; i++) { const p = surPiste(D, s + i * r / 3); x += p[0] / 7; y += p[1] / 7; } return [x, y]; }
 
@@ -36,8 +36,9 @@ function skieurMaj(D) { // après le choix des dalles : le skieur se pose sur la
   U.uGp.value.set(X(q.x), Y(q.y), g, D.pause || CALME ? 0 : smooth(6, 22, D.vr) * smooth(.10, .40, Math.abs(q.pen)) * (1 - q.so)); U.uGd.value.set(Math.cos(q.cap), Math.sin(q.cap), q.pen > 0 ? 1 : -1, 0); if (!D.pause) U.uGt.value += D.dt || 0; U.uSous.value = q.so; if (D.mode > 1) { const la = D.mode === 2 && D.s < 0; for (const x of MOI.objets) x.visible = la; } else for (let i = 0; i < 3; i++) MOI.objets[i].visible = true; M.panneaux(D);
 }
 function embarquer(dt) {
-  const D = M.desc, ex = U.uEx.value, C = M.cam; D.dt = dt; if (D.debut && (!M.manqueP && M.frame > D.f0 + 3 || performance.now() - D.debut > 6000)) D.debut = 0; if (!D.pause && !D.debut) { // départ quand le relief proche est arrivé, six secondes au plus
-    if (!D.arret) avancer(D, dt); } if (D.s >= D.T && !D.arret) arriver(D); annoncer(D);
+  const D = M.desc, ex = U.uEx.value, C = M.cam; D.dt = dt; if (D.debut && (!M.manqueP && M.frame > D.f0 + 3 || performance.now() - D.debut > 6000)) { D.debut = 0; D.voile = false; }
+  if (D.fondu && (D.fondu.t += dt) > .34) { const f = D.fondu.f; D.fondu = null; f(); } document.body.classList.toggle('passage', !!D.fondu || !!D.voile); if (!D.pause && !D.debut && !D.fondu) { // départ quand le relief proche est arrivé, six secondes au plus
+    if (!D.arret) avancer(D, dt); } if (D.s >= D.T && !D.arret && !D.fondu) arriver(D); annoncer(D);
   if (D.mode === 2) { D.vue = vueCable(D, dt); viser(D, D.vue, dt); return; }
   const q = trace(D, D.s), so = q.so, k = D.h === null ? 1 : 1 - Math.exp(-dt * 5), ar = D.mode === 3 ? .026 : mix(.0105, .0085, so), av = .075; // recul de la caméra, point visé (km)
   const e = lisseP(D, D.s, .03), v = lisseP(D, D.s + av, .05), b = lisseP(D, D.s - ar, .03); let ax = v[0] - e[0], ay = v[1] - e[1]; const l = Math.hypot(ax, ay); if (l > .2) { ax /= l; ay /= l; if (!D.az) D.az = [ax, ay]; else { D.az[0] += (ax - D.az[0]) * k * .6; D.az[1] += (ay - D.az[1]) * k * .6; } } if (!D.az) D.az = [q.ux, q.uy];
@@ -53,7 +54,7 @@ function embarquer(dt) {
 }
 function avancer(D, dt) { // vitesse visée au curseur ; ralentit dans les virages serrés et avant un arrêt, accélère et freine comme un skieur
   let v = D.v; if (D.mode) v = D.vm * D.vit; else { const p = surPiste(D, D.s + .008), q = surPiste(D, D.s + .024), r = surPiste(D, D.s + .044), w = surPiste(D, D.s + .062), a = Math.atan2(q[1] - p[1], q[0] - p[0]), b = Math.atan2(w[1] - r[1], w[0] - r[0]), c = Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a))); if (D.s + .062 < D.T) v = Math.min(v, Math.sqrt(280 / Math.max(c, .05))); }
-  v = Math.min(v, Math.sqrt(2 * (D.mode === 2 ? 5 : 3) * Math.max(0, D.T - D.s) * 1000) + .8); D.vr += clamp(v - D.vr, -7 * dt, (D.mode ? 6 : 4.5) * dt); if (D.T - D.s < .02) D.vr = Math.min(D.vr, v); D.s = Math.min(D.T, D.s + D.vr / 1000 * dt); if (D.choix && D.base && D.s > D.choix.s + .012) valider(D);
+  if (!D.mode) v = Math.min(v, Math.sqrt(6 * Math.max(0, D.T - D.s) * 1000) + .8); D.vr += clamp(v - D.vr, -7 * dt, (D.mode ? 6 : 4.5) * dt); if (!D.mode && D.T - D.s < .02) D.vr = Math.min(D.vr, v); D.s = Math.min(D.T, D.s + D.vr / 1000 * dt); if (D.choix && D.base && D.s > D.choix.s + .012) valider(D);
   if (!D.choix && !D.mode && !D.vers && D.T - D.s < .06) { const g = D.cr.at(-1); if (g && g.fin && g.L.length === 1 && !g.L[0].r) M.choisir(g.L[0]); } // une seule suite possible : on continue sans s'arrêter
 }
 function annoncer(D) { // croisement à proposer : le prochain, dès qu'il approche
