@@ -49,7 +49,7 @@ function croisements(D, de, bout) { // de : début de la recherche (km) ; bout :
 const poserParcours = (D, P, de = 0) => { D.P = P; D.L = longueurs(P); D.T = D.L.at(-1); M.passages(D, de); };
 M.choisir = function (o) { // o : possibilité affichée ; null : rester sur la piste
   const D = M.desc; if (!D || D.fondu || o && o.s < D.s + .004 && !D.arret) return false; const B = D.base; if (B) { Object.assign(D, { P: B.P, L: B.L, T: B.T, tu: B.tu, nuls: B.nuls, base: null, s: Math.min(D.s, B.T) }); } D.choix = o; D.kc = null; M.dirty = true; if (!o) return true;
-  if (D.mode) { if (D.arret) arriver(D); return true; } // en remontée : le choix attend l'arrivée
+  if (D.arret) D.pause = false; if (D.mode) { if (D.arret) arriver(D); return true; } // en remontée : le choix attend l'arrivée
   if (o.r && o.d > 170) { if (D.arret) sauter(D, o); return true; }
   D.base = { P: D.P, L: D.L, T: D.T, tu: D.tu, nuls: D.nuls }; D.nuls = D.T - D.s < .05 ? [...D.nuls.filter(z => D.s - z < .2), D.T] : D.nuls.filter(z => D.s - z < .2); poserParcours(D, [...jusque({ P: D.P, l: D.L }, o.s), ...o.P], Math.max(0, o.s - .02)); D.arret = false; return true;
 };
@@ -72,7 +72,7 @@ function deposer(D) { // en haut : le skieur est sur la neige, au départ de la 
   if (o) { D.haut = false; D.vers = o.r || null; if (!o.r) D.vient = null; D.nom = o.n; D.cr = o.r ? [] : croisements(D, D.a); troncon(D, o); return; }
   D.cr = [{ a: D.T, b: D.T, fin: true, id: 'haut' + D.n, L: L.map(q => { q.s = D.T; const w = q.r ? q.P[0] : pointA({ P: q.P, l: longueurs(q.P) }, .06); q.an = angle(D, D.T, w.px, w.py); return q; }).sort((a, b) => a.an - b.an) }]; D.arret = true; D.kc = null; M.surDescente && M.surDescente(true);
 }
-const passer = D => { D.tr = D.cp ? { t: 0, p: D.cp.clone(), q: D.cq.clone() } : null; Object.assign(D, { s: 0, a: 0, vr: 0, tu: [], nuls: [0], arret: false, h: null, az: null, hv: undefined, lat: undefined, ro: undefined, base: null, choix: null, vers: null, haut: false }); }; // la caméra glisse d'une vue à l'autre
+const passer = D => { M.regardZero(D); D.tr = D.cp ? { t: 0, p: D.cp.clone(), q: D.cq.clone() } : null; Object.assign(D, { s: 0, a: 0, vr: 0, tu: [], nuls: [0], arret: false, h: null, az: null, hv: undefined, lat: undefined, ro: undefined, base: null, choix: null, vers: null, haut: false }); }; // la caméra glisse d'une vue à l'autre
 
 // ───────────────────────── remontées : le skieur prend le siège ou la cabine que l'on voit déjà tourner
 function cableDe(r) { // la remontée du décor dont les deux gares correspondent
@@ -91,14 +91,14 @@ function monter(D, r) {
   D.cr = croisements(D, 0, true); D.kc = null; if (M.surTroncon) M.surTroncon(D); if (r.sous > .3) M.passerMontee();
 }
 M.passerMontee = function () { const D = M.desc; if (!D || !D.mode) return; fondu(D, () => { deposer(D); attendre(D); }); };
-const dansBati = (px, py) => { if (!DEC.bati) return false; const x = (px - DEC.x0) * KM, z = (py - DEC.y0) * KM; for (const B of DEC.bati) for (const b of B.L) { const dx = x - b[0] * KM, dz = z - b[1] * KM; if (Math.abs(dx) > 60 || Math.abs(dz) > 60) continue; const a = b[4] + (b[3] > b[2] ? Math.PI / 2 : 0), c = Math.cos(a), s = Math.sin(a); if (Math.abs(dx * c + dz * s) < Math.max(b[2], b[3]) / 2 + 1.5 && Math.abs(dz * c - dx * s) < Math.min(b[2], b[3]) / 2 + 1.5) return true; } return false; };
+const dansBati = (px, py) => { if (!DEC.bati) return false; const x = (px - DEC.x0) * KM, z = (py - DEC.y0) * KM; for (const B of DEC.bati) for (const b of B.L) { const dx = x - b[0] * KM, dz = z - b[1] * KM; if (Math.abs(dx) > 60 || Math.abs(dz) > 60) continue; const a = b[4] + (b[3] > b[2] ? Math.PI / 2 : 0), c = Math.cos(a), s = Math.sin(a); if (Math.abs(dx * c + dz * s) < Math.max(b[2], b[3]) / 2 + 1.5 && Math.abs(dz * c - dx * s) < Math.min(b[2], b[3]) / 2 + 1.5) return b[5] + 5; } return 0; }; // hauteur du bâtiment qui contient ce point, toit compris ; zéro à l'air libre
 M.reprendre = function () { const D = M.desc; if (D.haut) { const r = D.vient; fondu(D, () => monter(D, r)); } else Object.assign(D, { arret: false, s: D.a, vr: 0, h: null, kc: null }); D.pause = false; }; // recommencer le tronçon
 // phase des véhicules d'une remontée : libre, ou calée sur le skieur quand il est dessus. Une unité : un intervalle entre deux sièges, ou une traversée de téléphérique
 M.phase = function (L, dt) { const D = M.desc, pas = LIFTS[L.k][3]; if (D && D.cable && D.mode && D.cable.L === L) { const m = D.s * 1000 + (D.mode === 1 ? 2.45 : 0); if (pas) L.w = Math.floor(m / pas); L.f = pas ? (m / pas % 1 + 1) % 1 : Math.acos(clamp(1 - 2 * m / L.N, -1, 1)) / Math.PI; } else L.f = pas ? (f => { if (f >= 1) L.w = (L.w || 0) + 1; return f % 1; })((L.f || 0) + dt * L.v / pas) : ((L.f || 0) + dt * L.v / L.N) % 2; return L.f; };
 function vueCable(D, dt) { // caméra derrière le siège ou la cabine
   const c = D.cable, m = Math.max(0, D.s * 1000), cab = c.L.k < 2, pt = M.w < M.h, r = (cab ? 12 : 7.5) + (pt ? 2 : 0), p = auCable(c, m), a = auCable(c, m + 70), b = auCable(c, m - 25), n = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, pte = Math.atan2(a[2] - b[2], n * S), ux = (a[0] - b[0]) / n, uy = (a[1] - b[1]) / n, k = D.h === null ? 1 : 1 - Math.exp(-dt * 6), cote = cab ? 3 : 2; // l'écart mène la caméra à l'extérieur de la ligne
   const X = p[0] + (-ux * r - uy * cote) / KM, Y = p[1] + (-uy * r + ux * cote) / KM, h = Math.max(p[2] - (cab ? .0013 : .0011), M.solVu(X, Y) * U.uEx.value + .0018), pi = .02 + pte * .18; D.h = D.h === null ? h : D.h + (h - D.h) * k; D.hv = D.hv === undefined ? pi : D.hv + (pi - D.hv) * k * .5;
-  const cap = Math.atan2(uy, ux) - Math.atan2(cote, r + (pt ? 3 : 26)); return { X: wx(X), Z: wz(Y), y: Math.max(D.h, M.solVu(X, Y) * U.uEx.value + .0014), cap, pi: D.hv, e: [p[0], p[1]], g: p[3], ux, uy, fov: M.w < M.h ? 72 : 60, pente: (D.P.at(-1).h - D.P[0].h) / (D.T * 1000) * -100 };
+  const cap = Math.atan2(uy, ux) - Math.atan2(cote, r + (pt ? 3 : 26)); return { X: wx(X), Z: wz(Y), piv: [wx(p[0]), p[2] - .0022, wz(p[1])], y: Math.max(D.h, M.solVu(X, Y) * U.uEx.value + .0014), cap, pi: D.hv, e: [p[0], p[1]], g: p[3], ux, uy, fov: M.w < M.h ? 72 : 60, pente: (D.P.at(-1).h - D.P[0].h) / (D.T * 1000) * -100 };
 }
 
 // ───────────────────────── panneaux au bord de la piste

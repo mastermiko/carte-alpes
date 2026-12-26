@@ -1,5 +1,5 @@
 """Essai du site dans un vrai moteur, avant ou après publication : ouverture sur téléphone et sur ordinateur, relief réellement dessiné,
-descentes dans plusieurs stations, enchaînement de pistes et de remontées, tunnel, enregistrement d'un domaine, réouverture sans réseau, position simulée."""
+descentes dans plusieurs stations, enchaînement de pistes et de remontées, regard, noms et plan, tunnel, enregistrement d'un domaine, réouverture sans réseau, position simulée."""
 import os, sys, tempfile, time
 from playwright.sync_api import sync_playwright
 
@@ -144,6 +144,39 @@ def visite(p, depart, echecs):
     p.evaluate("document.querySelector('#dq').click()")
 
 
+def reperage(p, echecs):
+    """À l'arrêt : la vue tourne au glissement, les lieux visibles sont nommés, le plan s'agrandit ; en repartant, le regard revient devant."""
+    t = p.viewport_size
+    p.evaluate("""(()=>{let r=null;const d=J.D.find(x=>x.n==='Paradiski').id;for(const k of M.morceaux)for(const f of k.F)if(f.n==="L'Arpette"&&f.d===d&&f.t<4&&(!r||f.L>r.f.L))r={f,k};M.partir(r);window.__R2=M.rendre;M.rendre=()=>{};const D=M.desc;D.s=.24;D.h=null;D.az=null;D.hv=undefined;document.querySelector('#dp').click()})()""")
+    for _ in range(50):
+        if p.evaluate('(M.dessiner(.05), M.manque)') == 0 and _ > 8:
+            break
+        p.wait_for_timeout(200)
+    etat = """(()=>{for(let i=0;i<24;i++)M.dessiner(.06);const D=M.desc,L=REP.L.filter(l=>l.v),n=[...document.querySelectorAll('.et.vu')],r=n.map(e=>e.getBoundingClientRect()),c=M.cam.position;
+      return {tour:+D.ry.toFixed(2),pistes:L.filter(l=>l.t==='pis').length,remontees:L.filter(l=>l.t==='rem').length,lieux:n.length-L.length,dehors:r.filter(q=>q.left<0||q.top<0||q.right>innerWidth||q.bottom>innerHeight).length,camera:+(c.y/MU.uEx.value-M.solVu(pxx(c.x),pxy(c.z))).toFixed(1),vers:document.querySelector('#plant').textContent}})()"""
+    a = p.evaluate(etat)
+    info = p.evaluate("(()=>{const l=REP.L.find(l=>l.v)||null;if(!l)return '';l.el.click();const t=document.querySelector('#bulle').hidden?'':document.querySelector('#bulle').textContent;M.surVide();return t})()")
+    x, y = t['width'] * .3, t['height'] * .5
+    p.mouse.move(x, y)
+    p.mouse.down()
+    for i in range(1, 9):
+        p.mouse.move(x + i * t['width'] * .06, y)
+    p.wait_for_timeout(120)
+    p.mouse.up()
+    b = p.evaluate(etat)
+    plan = """(()=>{const c=document.querySelector('#planc'),r=c.getBoundingClientRect(),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,S=new Set();for(let i=0;i<d.length;i+=404)S.add(d[i]>>4<<8|d[i+1]>>4<<4|d[i+2]>>4);return {largeur:Math.round(r.width),couleurs:S.size,dans:r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight}})()"""
+    petit = p.evaluate(plan)
+    p.evaluate("document.querySelector('#planb').click()")
+    grand = p.evaluate(plan)
+    p.evaluate("document.querySelector('#planx').click();document.querySelector('#dp').click()")
+    fin = p.evaluate("(()=>{const s=M.desc.s;for(let i=0;i<90;i++)M.dessiner(.06);return [+M.desc.ry.toFixed(2),Math.round((M.desc.s-s)*1000)]})()")
+    bon = a['pistes'] + b['pistes'] > 2 and a['lieux'] + b['lieux'] > 0 and abs(b['tour']) > .4 and not a['dehors'] + b['dehors'] and min(a['camera'], b['camera']) > .8 and 'À ' in info and petit['largeur'] >= 100 and petit['dans'] and petit['couleurs'] > 25 and grand['dans'] and grand['largeur'] > 1.8 * petit['largeur'] and grand['couleurs'] > 40 and abs(fin[0]) < .1 and fin[1] > 10
+    print(f"  repérage : {a} puis {b} ; {info} ; plan {petit} puis {grand} ; reprise {fin}", '' if bon else ': ÉCHEC')
+    if not bon:
+        echecs.append('repérage')
+    p.evaluate("M.rendre=window.__R2;document.querySelector('#dq').click()")
+
+
 def rendu_visite(p):
     p.evaluate('M.desc.pause = true')
     for _ in range(40):
@@ -206,6 +239,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as profil:
         print('  descentes : échec,', str(e)[:300])
     try:
         visite(p, 'Arpette', echecs)
+        reperage(p, echecs)
     except Exception as e:
         echecs.append('visite')
         print('  visite : échec,', str(e)[:300])
@@ -246,6 +280,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as profil:
         controle(p, echecs, 'ordinateur')
         descentes(p, STATIONS[2:5], echecs)
         visite(p, 'Arpette', echecs)
+        reperage(p, echecs)
         n.close()
     except Exception as e:
         echecs.append('ordinateur')
