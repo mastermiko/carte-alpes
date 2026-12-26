@@ -7,7 +7,7 @@ on:
         description: Donnée à produire
         type: choice
         required: true
-        options: [forets, batiments, relief, ete, parcs, historique, webcams]
+        options: [forets, batiments, lieux-dits, relief, ete, parcs, historique, webcams]
 
 permissions: {}
 
@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ github.ref_name }}
       - name: Bibliothèques vérifiées par empreinte
         run: |
           python3 -m venv "$RUNNER_TEMP/v"
@@ -35,10 +35,9 @@ jobs:
           "$RUNNER_TEMP/v/bin/pip" install -q --require-hashes --only-binary :all: -r outils/exigences-decor.txt
           "$RUNNER_TEMP/v/bin/python" outils/decor.py fond
           "$RUNNER_TEMP/v/bin/python" outils/decor.py forets
-      - name: Bâtiments, remontées, pistes et tunnels
-        if: inputs.quoi == 'batiments'
+      - name: Extrait OpenStreetMap des Alpes, vérifié par son empreinte
+        if: inputs.quoi == 'batiments' || inputs.quoi == 'lieux-dits'
         run: |
-          "$RUNNER_TEMP/v/bin/pip" install -q --require-hashes --only-binary :all: -r outils/exigences-decor.txt
           sudo apt-get update -qq
           sudo apt-get install -y -qq osmium-tool > /dev/null
           for n in 1 2 3 4 5 6; do
@@ -48,7 +47,16 @@ jobs:
             sleep 25
           done
           [ "$bon" = 1 ] || { echo 'Extrait OpenStreetMap incomplet'; exit 1; }
+      - name: Bâtiments, remontées, pistes et tunnels
+        if: inputs.quoi == 'batiments'
+        run: |
+          "$RUNNER_TEMP/v/bin/pip" install -q --require-hashes --only-binary :all: -r outils/exigences-decor.txt
           "$RUNNER_TEMP/v/bin/python" outils/decor.py osm "$RUNNER_TEMP/alpes.osm.pbf"
+          rm -f "$RUNNER_TEMP/alpes.osm.pbf"
+      - name: Villages, hameaux et quartiers proches des pistes
+        if: inputs.quoi == 'lieux-dits'
+        run: |
+          "$RUNNER_TEMP/v/bin/python" outils/lieux_dits.py "$RUNNER_TEMP/alpes.osm.pbf"
           rm -f "$RUNNER_TEMP/alpes.osm.pbf"
       - name: Relief fin des domaines pilotes
         if: inputs.quoi == 'relief'
@@ -78,7 +86,7 @@ jobs:
           git push -q
 
   publier:
-    if: ${{ !github.event.repository.private }}
+    if: ${{ !github.event.repository.private && github.ref == 'refs/heads/main' }}
     needs: produire
     permissions:
       contents: read

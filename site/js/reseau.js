@@ -27,6 +27,10 @@ function suite(i, u) { // la piste choisie jusqu'en bas : morceaux du même nom 
 }
 
 // ───────────────────────── possibilités le long d'un parcours
+function habiller(D, o) { // nom, longueur, dénivelé et tracé d'une possibilité
+  if (o.r) { o.P = [o.r.P[0]]; o.dz = Math.round(o.r.P.at(-1).h - o.r.P[0].h); o.n = o.r.n || ''; return o; } if (!o.q) { o.q = suite(o.i, o.u); o.lg = longueurs(o.q.P).at(-1); } o.T = o.lg; const q = o.q;
+  if (q.n === D.nom && !D.mode) q.n = q.n.startsWith('Liaison') ? 'Autre l' + q.n.slice(1) : q.n === 'Piste sans nom' ? q.n : q.n + ', variante'; o.P = q.P; o.n = q.n; o.dz = Math.round(q.P.at(-1).h - q.P[0].h); return o;
+}
 const angle = (D, s, x, y) => { const a = surPiste(D, Math.max(0, s - .03)), b = surPiste(D, s), ux = b[0] - a[0], uy = b[1] - a[1], vx = x - b[0], vy = y - b[1]; return Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy); }; // positif : à droite
 function croisements(D, de, bout) { // de : début de la recherche (km) ; bout : seulement l'arrivée. Rend des groupes { a, b, fin, L: [possibilités] }
   reseauDe(D.d, D.P[0]); const X = [], n = Math.max(1, Math.ceil((D.T - de) / .01)); for (let i = 0; i <= n; i++) { const s = Math.min(D.T, de + i * .01), p = surPiste(D, s); X.push([s, p[0], p[1]]); }
@@ -41,7 +45,7 @@ function croisements(D, de, bout) { // de : début de la recherche (km) ; bout :
   const bas = o => { if (!o.q) { o.q = suite(o.i, o.u); o.lg = longueurs(o.q.P).at(-1); } return o.lg; }, trier = (O, max) => { const N = new Map(); for (const o of O) { const c = (o.r ? 'r' : 'p') + (o.n || (o.r ? o.r.src : RES.F[o.i].src)) + (o.r && o.r.desc ? 'd' : ''), v = N.get(c); if (!v || (o.r ? o.d < v.d : bas(o) > bas(v) + .05)) N.set(c, o); } let P = [...N.values()].filter(o => !o.r).sort((a, b) => !!b.n - !!a.n || b.T - a.T), R = [...N.values()].filter(o => o.r).sort((a, b) => a.d - b.d); const r = Math.min(R.length, Math.max(2, max - P.length)); R = R.slice(0, r); P = P.slice(0, max - R.length); return [...P, ...R].sort((a, b) => a.an - b.an); };
   const G = []; for (const o of L.sort((a, b) => a.s - b.s)) { const g = G.at(-1); g && o.s - g.a < .07 ? g.L.push(o) : G.push({ a: o.s, L: [o] }); }
   for (const g of G) g.L = trier(g.L, 4); G.push({ a: D.T, fin: true, L: trier(E, 6) });
-  for (const g of G) { g.b = Math.max(g.a, ...g.L.map(o => o.s)); g.id = Math.round(g.a * 1000) + ':' + g.L.length; for (const o of g.L) { if (o.r) { o.P = [o.r.P[0]]; o.dz = Math.round(o.r.P.at(-1).h - o.r.P[0].h); o.n = o.r.n || ''; } else { o.T = bas(o); const q = o.q; if (q.n === D.nom && !D.mode) q.n = q.n.startsWith('Liaison') ? 'Autre l' + q.n.slice(1) : q.n === 'Piste sans nom' ? q.n : q.n + ', variante'; o.P = q.P; o.n = q.n; o.dz = Math.round(q.P.at(-1).h - q.P[0].h); } } }
+  for (const g of G) { g.b = Math.max(g.a, ...g.L.map(o => o.s)); g.id = Math.round(g.a * 1000) + ':' + g.L.length; for (const o of g.L) habiller(D, o); }
   return G;
 }
 
@@ -53,7 +57,7 @@ M.choisir = function (o) { // o : possibilité affichée ; null : rester sur la 
   if (o.r && o.d > 170) { if (D.arret) sauter(D, o); return true; }
   D.base = { P: D.P, L: D.L, T: D.T, tu: D.tu, nuls: D.nuls }; D.nuls = D.T - D.s < .05 ? [...D.nuls.filter(z => D.s - z < .2), D.T] : D.nuls.filter(z => D.s - z < .2); poserParcours(D, [...jusque({ P: D.P, l: D.L }, o.s), ...o.P], Math.max(0, o.s - .02)); D.arret = false; return true;
 };
-const troncon = (D, o) => { D.n++; Object.assign(D, { haut: false, nom: o.n, t: o.t, choix: null, base: null, kc: null }); if (M.surTroncon) M.surTroncon(D); };
+const troncon = (D, o) => { D.n++; Object.assign(D, { haut: false, nom: o.n, t: o.t, choix: null, base: null, kc: null }); if (M.surTroncon) M.surTroncon(D); if (D.gps) guideSuivant(D); };
 function valider(D) { // le croisement est passé : la nouvelle piste devient le tronçon en cours
   const o = D.choix; D.bilan.km += o.s - D.a; D.bilan.dz += Math.max(0, pointA({ P: D.P, l: D.L }, D.a).h - pointA({ P: D.P, l: D.L }, o.s).h); D.a = o.s; if (o.r) { D.vers = o.r; D.cr = []; } else { D.vers = null; D.vient = null; D.nom = o.n; D.cr = croisements(D, D.a); } troncon(D, o);
 }
@@ -88,7 +92,7 @@ function monter(D, r) {
   Object.assign(D, { mode: r.t === 12 ? 1 : c ? 2 : 3, cable: c, vient: r, vm: c ? c.L.v : REELLE[r.t] }); poserParcours(D, P); D.nom = r.n || ''; D.t = r.t; D.vr = D.vm * D.vit;
   if (D.mode === 2) { const N = c.L.N, libre = m => { const p = auCable(c, m), q = auCable(c, Math.max(0, m - 9)); return !dansBati(p[0], p[1]) && !dansBati(q[0], q[1]); }; let a = 12, b = 8; while (a < Math.min(80, N * .3) && !libre(a)) a += 4; while (b < Math.min(80, N * .3) && !libre(N - b)) b += 4; poserParcours(D, jusque({ P: D.P, l: D.L }, (N - b) / 1000)); D.s = a / 1000; } // la vue commence hors du bâtiment de la gare, et s'arrête avant celui du haut
   D.tu = []; if (D.mode > 1) D.tr = D.cp = null;
-  D.cr = croisements(D, 0, true); D.kc = null; if (M.surTroncon) M.surTroncon(D); if (r.sous > .3) M.passerMontee();
+  D.cr = croisements(D, 0, true); D.kc = null; if (M.surTroncon) M.surTroncon(D); if (D.gps) guideSuivant(D); if (r.sous > .3) M.passerMontee();
 }
 M.passerMontee = function () { const D = M.desc; if (!D || !D.mode) return; fondu(D, () => { deposer(D); attendre(D); }); };
 const dansBati = (px, py) => { if (!DEC.bati) return false; const x = (px - DEC.x0) * KM, z = (py - DEC.y0) * KM; for (const B of DEC.bati) for (const b of B.L) { const dx = x - b[0] * KM, dz = z - b[1] * KM; if (Math.abs(dx) > 60 || Math.abs(dz) > 60) continue; const a = b[4] + (b[3] > b[2] ? Math.PI / 2 : 0), c = Math.cos(a), s = Math.sin(a); if (Math.abs(dx * c + dz * s) < Math.max(b[2], b[3]) / 2 + 1.5 && Math.abs(dz * c - dx * s) < Math.min(b[2], b[3]) / 2 + 1.5) return b[5] + 5; } return 0; }; // hauteur du bâtiment qui contient ce point, toit compris ; zéro à l'air libre
@@ -111,15 +115,15 @@ function panneau() {
     `uniform sampler2D uPan; in vec2 vQ; in vec3 vW; in float vI; out vec4 o; void main(){ vec4 t=vI<-.5?vec4(.42,.44,.47,1.):texture(uPan,vQ); if(t.a<.5) discard; vec3 al=pow(t.rgb,vec3(2.2)), V=normalize(vW-cameraPosition); vec3 c=al*(uSunC*.40*mix(.35,1.,ombre(vW))+uSkyC*1.05)+al*uNuit*.5; o=sortie(brume(c,V,distance(vW,cameraPosition),1800.),1.); }`);
   const x = new THREE.Mesh(g, m); x.frustumCulled = false; x.matrixAutoUpdate = false; x.renderOrder = 1.5; x.visible = false; x.org = [0, 0]; M.mobiles.push(x); M.scene.add(x); return Object.assign(PAN, { x, g, cv, t });
 }
-function peindre(L) { // une planche par direction : couleur de la piste, flèche, nom
+function peindre(L, D) { // une planche par direction : couleur de la piste, flèche, nom
   const { cv, t } = PAN, c = cv.getContext('2d'), H = cv.height / 8, W = cv.width, po = getComputedStyle(document.documentElement).getPropertyValue('--titre') || 'sans-serif'; c.clearRect(0, 0, W, cv.height);
-  L.forEach((o, i) => { const y = i * H, r = o.r, f = r ? '#f4f6f9' : PLANCHES[o.t], e = r ? '#12223c' : '#fff', dir = Math.abs(o.an) < .32 ? 0 : o.an < 0 ? -1 : 1; c.fillStyle = f; c.beginPath(); c.roundRect(4, y + 6, W - 8, H - 12, 22); c.fill(); c.strokeStyle = e; c.lineWidth = 7; c.beginPath(); c.roundRect(17, y + 19, W - 34, H - 38, 13); c.stroke(); c.fillStyle = e; const x = dir < 0 ? 98 : W - 98, m = y + H / 2; c.beginPath(); if (dir) { c.moveTo(x + dir * 44, m); c.lineTo(x - dir * 30, m - 50); c.lineTo(x - dir * 30, m + 50); } else { c.moveTo(x, m - 46); c.lineTo(x + 50, m + 32); c.lineTo(x - 50, m + 32); } c.fill();
+  L.forEach((o, i) => { const y = i * H, r = o.r, f = r ? '#f4f6f9' : PLANCHES[o.t], e = r ? '#12223c' : '#fff', dir = Math.abs(o.an) < .32 ? 0 : o.an < 0 ? -1 : 1; c.fillStyle = f; c.beginPath(); c.roundRect(4, y + 6, W - 8, H - 12, 22); c.fill(); if (D.gps && o === D.gps.o) { c.fillStyle = '#ff2d8e'; c.beginPath(); c.roundRect(4, y + 6, W - 8, H - 12, 22); c.fill(); c.fillStyle = f; c.beginPath(); c.roundRect(30, y + 32, W - 60, H - 64, 8); c.fill(); } c.strokeStyle = e; c.lineWidth = 7; c.beginPath(); c.roundRect(17, y + 19, W - 34, H - 38, 13); c.stroke(); c.fillStyle = e; const x = dir < 0 ? 98 : W - 98, m = y + H / 2; c.beginPath(); if (dir) { c.moveTo(x + dir * 44, m); c.lineTo(x - dir * 30, m - 50); c.lineTo(x - dir * 30, m + 50); } else { c.moveTo(x, m - 46); c.lineTo(x + 50, m + 32); c.lineTo(x - 50, m + 32); } c.fill();
     if (r) { const q = dir < 0 ? W - 98 : 98; c.lineWidth = 9; c.beginPath(); c.moveTo(q - 46, m - 30); c.lineTo(q + 46, m - 54); c.moveTo(q, m - 42); c.lineTo(q, m + 12); c.stroke(); c.beginPath(); c.roundRect(q - 36, m + 8, 72, 40, 8); c.fill(); } // pictogramme de remontée
     const g = dir < 0 ? 172 : r ? 172 : 52, d = dir < 0 && !r ? W - 52 : W - 172; let k = 118; c.textBaseline = 'middle'; c.textAlign = dir < 0 ? 'left' : 'left'; do { c.font = `800 ${k}px ${po}`; k -= 6; } while (k > 44 && c.measureText(o.n || LIBRE(o)).width > d - g); c.fillText(o.n || LIBRE(o), g, m + 5, d - g); }); t.needsUpdate = true;
 }
 const LIBRE = o => ({ 10: 'Télécabine', 11: 'Télésiège', 12: 'Téléski', 13: 'Funiculaire' })[o.t] || 'Piste sans nom';
 M.panneaux = function (D) { // prochain croisement à moins de 350 m
-  const g = !D || D.mode > 1 ? null : D.cr.find(g => g.a + .013 > D.s && g.L.length), on = !!g && g.a - D.s < .35; if (!on) { if (PAN.x) PAN.x.visible = false; return; } const p = panneau(), c = [D.n, g.id].join();
-  if (p.c !== c) { p.c = c; const L = [...g.L]; if (!g.fin) L.push({ n: D.nom, t: D.t, an: 0 }); L.sort((a, b) => a.an - b.an); p.L = L.slice(0, 7); peindre(p.L); const B = D.base || D, s = Math.max(D.a, g.a - .004), q = surPiste(B, s), a = surPiste(B, Math.max(0, s - .03)), l = Math.hypot(q[0] - a[0], q[1] - a[1]) || 1, ux = (q[0] - a[0]) / l, uy = (q[1] - a[1]) / l, k = (g.L.filter(o => o.an > 0).length * 2 >= g.L.length ? 1 : -1) * 10.5 / KM; const av = g.fin ? (M.w < M.h ? 21 : 11) / KM : 0; p.q = [q[0] - uy * k * (g.fin ? .62 : 1) + ux * av, q[1] + ux * k * (g.fin ? .62 : 1) + uy * av]; p.cap = Math.atan2(uy, ux); }
+  const g = !D || D.mode > 1 ? null : D.cr.find(g => g.a + .013 > D.s && g.L.length), on = !!g && g.a - D.s < .35; if (!on) { if (PAN.x) PAN.x.visible = false; return; } const p = panneau(), c = [D.n, g.id, D.gps ? g.L.indexOf(D.gps.o) : -2].join();
+  if (p.c !== c) { p.c = c; const L = [...g.L]; if (!g.fin) L.push({ n: D.nom, t: D.t, an: 0 }); L.sort((a, b) => a.an - b.an); p.L = L.slice(0, 7); peindre(p.L, D); const B = D.base || D, s = Math.max(D.a, g.a - .004), q = surPiste(B, s), a = surPiste(B, Math.max(0, s - .03)), l = Math.hypot(q[0] - a[0], q[1] - a[1]) || 1, ux = (q[0] - a[0]) / l, uy = (q[1] - a[1]) / l, k = (g.L.filter(o => o.an > 0).length * 2 >= g.L.length ? 1 : -1) * 10.5 / KM; const av = g.fin ? (M.w < M.h ? 21 : 11) / KM : 0; p.q = [q[0] - uy * k * (g.fin ? .62 : 1) + ux * av, q[1] + ux * k * (g.fin ? .62 : 1) + uy * av]; p.cap = Math.atan2(uy, ux); }
   p.x.org = [wx(p.q[0]), wz(p.q[1])]; U.uPanP.value.set(M.solVu(p.q[0], p.q[1]), p.cap, (p.L.length - 4) * .92 + .6, p.L.length); p.x.visible = true;
 };
