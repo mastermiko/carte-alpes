@@ -177,6 +177,32 @@ def reperage(p, echecs):
     p.evaluate("M.rendre=window.__R2;document.querySelector('#dq').click()")
 
 
+def itineraire(p, echecs):
+    """GPS virtuel : une destination choisie dans la liste, le trajet proposé, puis la descente guidée jusqu'à l'arrivée."""
+    p.evaluate("""(()=>{let r=null;const d=J.D.find(x=>x.n==='Paradiski').id;for(const k of M.morceaux)for(const f of k.F)if(f.n==="L'Arpette"&&f.d===d&&f.t<4&&(!r||f.L>r.f.L))r={f,k};M.partir(r);window.__R3=M.rendre;M.rendre=()=>{};M.dessiner(.05);document.querySelector('#itib').click()})()""")
+    mesure = """(()=>{const v=e=>{const r=e.getBoundingClientRect();return r.width?r:null},P=document.querySelector('#iti'),r=v(P),B=[...P.querySelectorAll('button,input[type=search]')].map(v).filter(Boolean);
+      return {dans:!!r&&r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight,deborde:P.scrollWidth>P.clientWidth+1||B.some(b=>b.right>r.right+1),petits:B.filter(b=>b.height<43.5).length,lignes:P.querySelectorAll('.lig').length,etapes:P.querySelectorAll('li').length,texte:(P.querySelector('.res')||{textContent:''}).textContent}})()"""
+    liste = p.evaluate(mesure)
+    p.evaluate("(()=>{const j=document.querySelector('#itiq');j.value='les bois';j.oninput({target:j})})()")
+    trouve = p.evaluate("[...document.querySelectorAll('#iti .lig')].map(b=>b.textContent)")
+    p.evaluate("document.querySelector('#iti .lig').click()")
+    trajet = p.evaluate(mesure)
+    p.evaluate("document.querySelector('#itip').click()")
+    r = p.evaluate("""async()=>{const D=M.desc,R={guide:!!D.gps,ruban:0,panneau:0,recalculs:0,remontees:0,msg:''},g0=M.surGuidage;M.surGuidage=(d,m)=>{if(m==='Nouveau trajet')R.recalculs++;else if(m)R.msg=m;g0&&g0(d,m)};D.v=40;let n=null;
+      for(let i=0;i<7000&&M.desc&&D.gps&&!R.msg;i++){if(D.mode&&!D.fondu&&D.s<D.T-.3)D.s=D.T-.15;M.dessiner(.12);if(!!D.mode!==n){n=!!D.mode;if(n)R.remontees++}if(i%25===0){if(RUB.x&&RUB.x.visible)R.ruban++;if(document.querySelector('#choix .gps[aria-pressed=true]'))R.panneau++;await new Promise(f=>setTimeout(f,1))}if(D.pause&&!R.msg)D.pause=false}
+      M.surGuidage=g0;R.reste=D.gps?D.gps.reste:0;R.lieu=D.nom;return R}""")
+    x, y, nom = p.evaluate("""(()=>{const D=M.desc;if(D.gps)M.arreterGuidage('');if(!D.pause)document.querySelector('#dp').click();document.querySelector('#planb').click();for(const z of [0,1]){const b=document.querySelector('#plan [data-z="1"]');if(!b.disabled)b.click()}M.dessiner(.05);
+      const c=document.querySelector('#planc'),r=c.getBoundingClientRect(),q=Math.min(2,devicePixelRatio||1),W=c.width/PLAN.kf,H=c.height/PLAN.kf,l=M.lieuxPlan(PLAN.ox+W*.12,PLAN.oy+H*.12,PLAN.ox+W*.88,PLAN.oy+H*.88)[0];return l?[r.left+(l.x-PLAN.ox)*PLAN.kf/q,r.top+(l.y-PLAN.oy)*PLAN.kf/q,l.n]:[5,5,'aucun lieu']})()""")
+    p.mouse.click(x, y)
+    p.wait_for_timeout(200)
+    touche = p.evaluate("document.querySelector('#iti').hidden?'':document.querySelector('#iti h2').textContent")
+    bon = touche == nom and liste['dans'] and trajet['dans'] and not liste['deborde'] and not trajet['deborde'] and not liste['petits'] + trajet['petits'] and liste['lignes'] > 8 and trouve and 'Les Bois' in trouve[0] and trajet['etapes'] > 2 and r['guide'] and r['ruban'] > 3 and r['panneau'] > 0 and r['msg'].startswith('Arriv') and r['remontees'] > 0 and not r['recalculs']
+    print(f"  itinéraire : liste {liste} ; trajet {trajet} ; guidage {r} ; plan : {nom} touché, {touche or 'rien'} proposé", '' if bon else ': ÉCHEC')
+    if not bon:
+        echecs.append('itinéraire')
+    p.evaluate("if(window.__R3)M.rendre=window.__R3;if(M.desc)document.querySelector('#dq').click()")
+
+
 def rendu_visite(p):
     p.evaluate('M.desc.pause = true')
     for _ in range(40):
@@ -240,6 +266,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as profil:
     try:
         visite(p, 'Arpette', echecs)
         reperage(p, echecs)
+        itineraire(p, echecs)
     except Exception as e:
         echecs.append('visite')
         print('  visite : échec,', str(e)[:300])
@@ -281,6 +308,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as profil:
         descentes(p, STATIONS[2:5], echecs)
         visite(p, 'Arpette', echecs)
         reperage(p, echecs)
+        itineraire(p, echecs)
         n.close()
     except Exception as e:
         echecs.append('ordinateur')
